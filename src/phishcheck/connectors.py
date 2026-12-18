@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import html as html_lib
 import mimetypes
 import re
 from email import policy
@@ -59,6 +60,22 @@ def _first(d: dict, *keys: str) -> Any:
     return None
 
 
+def _display_names(message: dict) -> dict[str, str]:
+    """Gmail's addressDisplayNames: a list of {displayName, emailAddress} (observed) or a map."""
+    raw = message.get("addressDisplayNames")
+    if isinstance(raw, dict):
+        return {str(k).lower(): str(v) for k, v in raw.items()}
+    out = {}
+    if isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, dict):
+                addr = _first(item, "emailAddress", "email", "address")
+                name = _first(item, "displayName", "name")
+                if addr and name:
+                    out[str(addr).lower()] = str(name)
+    return out
+
+
 def _address(value: Any, display_names: dict | None = None) -> tuple[str, str]:
     """Return (display name, address) from a string, dict or Graph emailAddress shape."""
     if isinstance(value, dict):
@@ -70,7 +87,7 @@ def _address(value: Any, display_names: dict | None = None) -> tuple[str, str]:
         m = re.match(r"^\s*(.*?)\s*<([^<>]+@[^<>]+)>\s*$", value)
         if m:
             return m.group(1).strip().strip('"'), m.group(2).strip()
-        name = (display_names or {}).get(value, "") if isinstance(display_names, dict) else ""
+        name = (display_names or {}).get(value.strip().lower(), "")
         return str(name), value.strip()
     return "", ""
 
@@ -86,19 +103,44 @@ def _fmt(pairs: list[tuple[str, str]]) -> str:
     return ", ".join(formataddr(p) if p[1] else p[0] for p in pairs)
 
 
+_B64 = re.compile(r"^[A-Za-z0-9+/_\-=\s]+$")
+
+
+def decode_base64_message(text: str) -> bytes | None:
+    """Decode a (possibly truncated) base64 / base64url message, as in Gmail's RAW format.
+
+    Claude may copy only the start of a long RAW value: enough for the headers. A
+    truncated string is cut back to whole 4-character groups before decoding.
+    """
+    compact = re.sub(r"\s+", "", text)
+    if len(compact) < 8 or not _B64.match(compact):
+        return None
+    compact = compact.rstrip("=")
+    if len(compact) % 4 == 1:  # a lone trailing character can't encode anything
+        compact = compact[:-1]
+    compact += "=" * (-len(compact) % 4)
+    try:
+        decoded = base64.b64decode(compact.replace("-", "+").replace("_", "/"), validate=False)
+    except (binascii.Error, ValueError):
+        return None
+    return decoded if re.match(rb"^[!-9;-~]+:", decoded) else None
+
+
+def header_block(raw: bytes) -> str:
+    """The header section of a raw message (up to the first blank line)."""
+    text = raw.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+    return text.split("\n\n", 1)[0]
+
+
 def _raw_message(message: dict) -> bytes | None:
     """Gmail's RAW format: the full original message, headers included."""
     raw = _first(message, "raw", "rawContent", "mime")
     if not isinstance(raw, str):
         return None
-    candidate = raw.strip()
-    try:
-        decoded = base64.urlsafe_b64decode(candidate + "=" * (-len(candidate) % 4))
-        if re.match(rb"^[!-9;-~]+:", decoded):
-            return decoded
-    except (binascii.Error, ValueError):
-        pass
-    if re.match(r"^[!-9;-~]+:", candidate):
+    decoded = decode_base64_message(raw)
+    if decoded is not None:
+        return decoded
+    if re.match(r"^[!-9;-~]+:", raw.strip()):
         return raw.lstrip().encode("utf-8", "surrogateescape")
     return None
 
@@ -144,7 +186,7 @@ def compose(
     if raw is not None and not attachment_files:
         return raw
 
-    display_names = message.get("addressDisplayNames") if isinstance(message.get("addressDisplayNames"), dict) else None
+    display_names = _display_names(message)
     text, html = _bodies(message)
 
     body = EmailMessage(policy=policy.default)
@@ -166,6 +208,9 @@ def compose(
     b_head, _, b_rest = body.as_bytes().partition(b"\n\n")
 
     if headers and headers.strip():
+        decoded = decode_base64_message(headers)
+        if decoded is not None:
+            headers = header_block(decoded)
         top = strip_content_headers(headers)
     else:
         lines = []
@@ -216,7 +261,7 @@ def triage_items(data: Any) -> list[dict]:
             continue
         if isinstance(m.get("messages"), list) and m["messages"]:  # Gmail thread shape
             m = {**m["messages"][-1], **{k: v for k, v in m.items() if k != "messages"}}
-        display_names = m.get("addressDisplayNames") if isinstance(m.get("addressDisplayNames"), dict) else None
+        display_names = _display_names(m)
         sender = _addresses(_first(m, "from", "sender"), display_names)
         name, addr = sender[0] if sender else ("", "")
         name = name or str(_first(m, "senderName", "fromName") or "")
@@ -226,7 +271,7 @@ def triage_items(data: Any) -> list[dict]:
             "from": addr,
             "to": _addresses(_first(m, "toRecipients", "recipients", "to"), display_names),
             "subject": str(_first(m, "subject") or ""),
-            "preview": str(_first(m, "snippet", "summary", "bodyPreview", "preview") or ""),
+            "preview": html_lib.unescape(str(_first(m, "snippet", "summary", "bodyPreview", "preview") or "")),
             "date": str(_first(m, "date", "receivedDateTime") or ""),
         })
     return items

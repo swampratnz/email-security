@@ -201,3 +201,30 @@ def test_skill_frontmatter_is_portable():
     assert len(text.splitlines()) < 500
     desc = next(line for line in front.splitlines() if line.startswith("description:"))
     assert len(desc) < 1024
+
+
+# --- Shapes observed from the real Gmail connector (December 2026) -----------------------
+
+GMAIL_SEARCH_OBSERVED = {"threads": [{"id": "t", "messageCount": 1, "messages": [{
+    "addressDisplayNames": [{"displayName": "PayPal Billing", "emailAddress": "billing@paypa1.com"}],
+    "date": "2026-12-18T02:55:17Z", "id": "m", "labelIds": ["INBOX"],
+    "sender": "billing@paypa1.com", "snippet": "We&#39;ve limited your account. Verify today.",
+    "subject": "Account limited", "toRecipients": ["me@example.org"]}]}]}
+
+
+def test_gmail_observed_search_shape():
+    item = triage_items(GMAIL_SEARCH_OBSERVED)[0]
+    assert item["from_name"] == "PayPal Billing"
+    assert item["preview"] == "We've limited your account. Verify today."
+    r = analyze(triage_message(item), source="triage")
+    assert {"lookalike.homoglyph", "sender.brand_impersonation"} <= ids(r)
+
+
+@pytest.mark.parametrize("cut", [0, 1, 2, 3, 1001, 1002, 1003])
+def test_truncated_raw_prefix_gives_headers(cut):
+    raw = fixture_bytes("m365_spoofed_ceo.eml")
+    encoded = base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    prefix = encoded[: len(encoded) - cut] if cut < 10 else encoded[:cut]
+    msg = {**M365_MESSAGE, "sender": {"name": "Jordan Lee", "address": "ceo@contoso.co.nz"}, "attachments": []}
+    r = analyze(compose(msg, headers=prefix), source="connector_with_headers")
+    assert {"auth.compauth_fail", "provider.microsoft_spoof"} <= ids(r)

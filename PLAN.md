@@ -277,8 +277,23 @@ Open items for phase 3:
 
 - **A repeatable skill evaluation** (`claude plugin eval`) covering injection attempts,
   genuine mail and connector inputs, run against more than one model.
-- **The Gmail connector's exact JSON shape** is coded from its schema, not observed. The
-  Microsoft 365 shape was observed.
+- **Gmail connector, observed December 2026** (one inbox message read with permission):
+  - `RAW` works for multipart text-and-HTML messages, not only simple ones, and returns
+    the full original message in base64, **headers included**. A real Gmail message
+    decoded from just its first 7,500 base64 characters gave the complete header block,
+    and the analyzer read Gmail's SPF, DKIM and DMARC results correctly, with no false
+    positives on a genuine (breach-notification) email. The skill now copies only that
+    prefix for headers and takes the body from `FULL_CONTENT`.
+  - Search results give display names as a list of `{displayName, emailAddress}`, and
+    snippets HTML-escaped. The first version of the code dropped those names; fixed.
+- **Token cost of the connector route.** For the analyzer to see a message, Claude must
+  copy it into a file: about 15,000 to 20,000 output tokens for the full base64 of one
+  37 KB marketing email, or several thousand for the HTML body alone. The two-pass inbox
+  scan and the header-prefix trick contain this, but it remains the route's main cost.
+  It's also the strongest argument for **route B (a local MCP server)** in phase 3: the
+  server would fetch and analyse the message itself and hand Claude only the findings
+  and a short marked excerpt. That costs far fewer tokens, keeps most of the email out of
+  Claude's context, and so gives a prompt injection much less to work with.
 - **The claude.ai zip layout** follows the usual skill-folder-at-root convention; the docs
   fetched didn't specify it, so confirm on first upload.
 - Reputation and domain-age lookups (opt-in), then the Outlook add-in (route D) for

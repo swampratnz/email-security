@@ -46,12 +46,15 @@ in the chat): save it to a file without changing a byte, then run `CHECK <file> 
 
 **Gmail connector** (when the user points at a message in Gmail):
 1. Find it with `search_threads` / `get_thread`.
-2. Call `get_message` with `messageFormat: RAW`. If that works, it is the full original
-   message with headers: save the raw content to a file and run `CHECK <file> --json
-   --excerpt 1500`.
-3. If RAW is refused (it is for messages with attachments or complex bodies), call
-   `get_message` with `FULL_CONTENT`, save the JSON result to `message.json` exactly as
-   returned, and run `CHECK --connector-json message.json --json --excerpt 1500`.
+2. Call `get_message` with `messageFormat: FULL_CONTENT` and save the JSON result to
+   `message.json` exactly as returned.
+3. Call `get_message` with `messageFormat: RAW`. Its `raw` value is the original message
+   in base64, headers first. Copy only its **first 8,000 characters** into `headers.b64`:
+   that holds the headers, and copying the whole value would cost many thousands of
+   tokens. (If `raw` is shorter than 8,000 characters, copy all of it.) If RAW is refused,
+   which happens for messages with attachments, skip this step.
+4. Run `CHECK --connector-json message.json --headers headers.b64 --json --excerpt 1500`
+   (leave out `--headers` if step 3 was skipped).
 
 **Microsoft 365 / Outlook connector**:
 1. Find it with `outlook_email_search`, then `read_resource` on its `mail:///messages/...` URI.
@@ -69,8 +72,8 @@ yourself.
 
 ## Step 2: decide whether headers are needed
 
-Connectors don't provide the message headers, so the report will say sender
-authentication was not checked. Ask the user for the headers **only when the verdict
+For Gmail, step 3 above usually supplies the headers. Otherwise connectors don't
+provide them, and the report will say sender authentication was not checked. Ask the user for the headers **only when the verdict
 depends on who really sent it**: the email claims to be from a bank, a government
 agency, a supplier asking for payment, a colleague or boss, or the user's own IT or
 email provider. Don't ask when the analyzer already found high risk, or when the email
