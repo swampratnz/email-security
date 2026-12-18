@@ -52,10 +52,32 @@ def _parse_report(value: str) -> dict[str, str]:
     return fields
 
 
+_FIRST_CONTACT = ("aka.ms/learnaboutsenderidentification", "you don't often get email from", "you don’t often get email from")
+
+
+def _first_contact(email: ParsedEmail) -> list[Finding]:
+    """Microsoft's first-contact safety tip, which Outlook writes into the stored body."""
+    hrefs = " ".join(link.href.lower() for link in email.html.links)
+    text = email.visible_text.lower()
+    if any(marker in hrefs or marker in text for marker in _FIRST_CONTACT):
+        return [
+            Finding(
+                "provider.microsoft_first_contact", CAT, Severity.INFO,
+                "Microsoft notes you don't often get email from this sender",
+                "Outlook added its first-contact safety tip. On its own this means nothing, but a "
+                "first-time sender claiming to be someone you deal with regularly is a warning sign.",
+            )
+        ]
+    return []
+
+
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
+    first_contact = _first_contact(email)
+    if first_contact:
+        ctx.facts["first_contact"] = True
     reports = email.header_values("X-Forefront-Antispam-Report")
     if not reports:
-        return []
+        return first_contact
     fields = _parse_report(reports[0])
     cat = fields.get("CAT", "").upper()
     sfv = fields.get("SFV", "").upper()
@@ -66,7 +88,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
 
     ctx.facts["provider"] = {"name": "Microsoft 365", "category": cat or None, "filter_verdict": sfv or None, "scl": scl}
     evidence = {"category": cat, "filter_verdict": sfv, "scl": scl}
-    findings: list[Finding] = []
+    findings: list[Finding] = list(first_contact)
 
     flagged = cat in _CATEGORIES or (scl is not None and scl >= 5)
     if cat in _CATEGORIES:

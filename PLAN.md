@@ -291,7 +291,7 @@ Microsoft's filter, so the value is in what the filter missed or was told to ign
 
 | Route | Headers? | Approval needed | Verdict |
 |---|---|---|---|
-| A. Skill on Claude's Microsoft 365 connector | **Unknown**: needs a test read of one real message | None from Microsoft for us; the connector itself must be enabled for the user's organisation | First, as with Gmail. Unlike Gmail's connector it can search the **Junk Email** folder and fetch **attachments as files** |
+| A. Skill on Claude's Microsoft 365 connector | **No** (tested, see 8.3) | None from Microsoft for us; the connector itself must be enabled for the user's organisation | First, as with Gmail. Unlike Gmail's connector it can search the **Junk Email** folder and fetch **attachments as files** |
 | B. Local MCP via Microsoft Graph (`Mail.Read`) | Yes: full MIME via `/messages/{id}/$value` | Free **publisher verification** (Microsoft partner account) so users in other organisations can consent; many organisations require admin consent anyway. **No paid security audit like Google's CASA** | Much cheaper than the Gmail equivalent. Realistic for phase 3 |
 | C. Hosted service | Yes | Publisher verification, plus all the hosting, privacy and liability issues from 6.1 | Still not a first release |
 | D. Outlook add-in ("Check this email" button) | Yes, via `getAllInternetHeadersAsync` with read-item permission | Admins can deploy it to the whole organisation; AppSource listing optional | Best fit for **businesses**: one admin deploys it and every user gets the button in Outlook on Windows, Mac, web and mobile |
@@ -302,8 +302,22 @@ If the main audience is organisations on Microsoft 365, D is the strongest produ
 
 ### 8.3 Open items
 
-- **Does the connector return internet headers?** This decides how much route A can do
-  automatically. Testing it means reading one real message from a connected mailbox.
+- **The connector does not return internet headers** (tested December 2026 on one
+  inbox message). A message read returns subject, sender name and address, To/Cc/Bcc, the
+  full HTML body, dates, attachment list, flags, folder, conversation ID and
+  `internetMessageId`. Missing: `Authentication-Results`, Microsoft's filter verdicts,
+  `Reply-To`, `Return-Path` and `Received`. So, as with Gmail, route A can check content,
+  links, look-alikes and attachments automatically, but **sender authentication, Microsoft
+  verdicts and Reply-To diversion need the user to supply the headers**.
+  - Phase 2 design consequence: the skill combines the two. It takes the body and
+    attachments from the connector, and asks the user to paste the headers from **View >
+    View message details** only when the verdict depends on them (for example a message
+    claiming to be from their bank or their own IT). That's one paste, not an export.
+  - The stored body includes Outlook's **first-contact safety tip** ("You don't often get
+    email from…"), a free first-time-sender signal. Now recorded as a fact.
+  - Reading this one real, modern, legitimate email exposed a false positive (newsletter
+    preheader padding counted as hidden text), now fixed. **A modern legitimate corpus
+    remains the biggest gap**, and the user's own inbox can't be that corpus.
 - **No corpus of real Microsoft 365 phishing.** The M365 checks are tested on synthetic
   messages in Exchange Online's format and three real `.msg` files only.
 - **RTF-only `.msg` bodies** aren't decoded yet (reported as a limitation).

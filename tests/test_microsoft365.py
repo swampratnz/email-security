@@ -200,3 +200,29 @@ def test_fuzzed_msg_never_crashes():
         for _ in range(rng.randint(1, 30)):
             data[rng.randrange(len(data))] = rng.randrange(256)
         analyze(bytes(data)).to_text()
+
+
+# --- Bodies as the Microsoft 365 connector returns them ------------------------------------
+
+BANNER = ('<table><tr><td style="visibility:visible!important;display:revert!important">'
+          "You don't often get email from someone@vendor.example. "
+          '<a href="https://aka.ms/LearnAboutSenderIdentification" style="opacity:revert!important">'
+          "Learn why this is important</a></td></tr></table>")
+
+
+def test_first_contact_tip_is_a_fact_not_a_risk():
+    r = analyze(make_message(text=None, html=BANNER + "<p>Hello</p>"))
+    assert "provider.microsoft_first_contact" in ids(r)
+    assert r.level == "no_red_flags_found"
+
+
+def test_outlook_banner_styles_are_visible():
+    r = analyze(make_message(text=None, html=BANNER))
+    assert "often get email" in r.email.visible_text
+
+
+def test_preheader_whitespace_padding_is_not_hidden_text():
+    # Modern newsletters pad the preheader with hundreds of spaces and zero-width joiners.
+    html = ('<div style="display:none">Your weekly summary</div>'
+            '<div style="display:none;max-height:0;overflow:hidden">' + " \u200c\u00a0" * 300 + "</div><p>Hi</p>")
+    assert "content.hidden_text" not in ids(analyze(make_message(text=None, html=html)))

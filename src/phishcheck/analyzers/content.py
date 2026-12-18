@@ -69,7 +69,9 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
             )
 
     # Hidden text: small amounts are normal (newsletter preheaders); large blocks are not.
-    hidden_len = len(hidden)
+    # Count only real characters: marketing mail pads preheaders with hundreds of spaces
+    # and zero-width characters, which carry no content.
+    hidden_len = len(_ZERO_WIDTH.sub("", re.sub(r"[\s\u034f\u2000-\u200f\u2028-\u202f\u3000]", "", hidden)))
     if hidden_len >= 300:
         findings.append(
             Finding(
