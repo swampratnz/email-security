@@ -1,6 +1,6 @@
 # Email phishing checker for Claude: research and plan
 
-Status: phase 1 (offline analyzer) built; see "Phase 1 results" below. December 2026.
+Status: phase 1 (offline analyzer) built for Gmail and Microsoft 365; see "Phase 1 results" and section 8. December 2026.
 
 ## 1. The problem, stated honestly
 
@@ -264,6 +264,52 @@ Open-source specifics:
 - **The brand/lookalike list is a natural community contribution** (country-specific banks,
   couriers, tax agencies), so it should be a plain data file with a contribution guide.
 
+## 8. Microsoft 365
+
+Priority: **mail that reaches the inbox.** Everything there has already got past
+Microsoft's filter, so the value is in what the filter missed or was told to ignore.
+
+### 8.1 What's different from Gmail
+
+- **Header format.** Microsoft's `Authentication-Results` has no server name and adds
+  `compauth`, its own spoofing verdict. Supported.
+- **Microsoft's verdicts are in the headers.** `X-Forefront-Antispam-Report` records the
+  spam score, category (phishing, spoofing, impersonation, malware) and filter verdict.
+  For inbox mail these are usually clean, so the rule is: **verdicts can only raise risk,
+  never lower it.** The key inbox case is an **override**: Microsoft flagged the message
+  but an allow rule, mail-flow rule or Safe Senders entry delivered it anyway. That's now
+  a high-severity finding, because it explains *why* a phish is in the inbox and points
+  at a rule an admin can fix.
+- **Getting the message out.** Classic Outlook saves `.msg` by default, and `.eml`
+  exports from new Outlook or Outlook on the web reportedly lose the original headers. So
+  the analyzer now reads `.msg` files natively (standard library, fuzz-tested, checked
+  against real Outlook files), plus pasted headers from "View message details".
+- **Trial tenants.** `*.onmicrosoft.com` sender addresses are free and instant, and
+  phishers use them heavily. Flagged as medium.
+
+### 8.2 Routes for Microsoft 365
+
+| Route | Headers? | Approval needed | Verdict |
+|---|---|---|---|
+| A. Skill on Claude's Microsoft 365 connector | **Unknown**: needs a test read of one real message | None from Microsoft for us; the connector itself must be enabled for the user's organisation | First, as with Gmail. Unlike Gmail's connector it can search the **Junk Email** folder and fetch **attachments as files** |
+| B. Local MCP via Microsoft Graph (`Mail.Read`) | Yes: full MIME via `/messages/{id}/$value` | Free **publisher verification** (Microsoft partner account) so users in other organisations can consent; many organisations require admin consent anyway. **No paid security audit like Google's CASA** | Much cheaper than the Gmail equivalent. Realistic for phase 3 |
+| C. Hosted service | Yes | Publisher verification, plus all the hosting, privacy and liability issues from 6.1 | Still not a first release |
+| D. Outlook add-in ("Check this email" button) | Yes, via `getAllInternetHeadersAsync` with read-item permission | Admins can deploy it to the whole organisation; AppSource listing optional | Best fit for **businesses**: one admin deploys it and every user gets the button in Outlook on Windows, Mac, web and mobile |
+
+Microsoft's ecosystem is friendlier to this than Google's: route B costs a verification
+process, not an annual paid audit, and route D lets an IT admin roll it out to everyone.
+If the main audience is organisations on Microsoft 365, D is the strongest product.
+
+### 8.3 Open items
+
+- **Does the connector return internet headers?** This decides how much route A can do
+  automatically. Testing it means reading one real message from a connected mailbox.
+- **No corpus of real Microsoft 365 phishing.** The M365 checks are tested on synthetic
+  messages in Exchange Online's format and three real `.msg` files only.
+- **RTF-only `.msg` bodies** aren't decoded yet (reported as a limitation).
+- **Inbox triage**: the skill (phase 2) should be able to check the latest N inbox
+  messages, not only one the user points at.
+
 ## Sources
 
 - Claude Code plugins: <https://code.claude.com/docs/en/plugins-reference>,
@@ -279,6 +325,13 @@ Open-source specifics:
 - HIBP pricing: <https://haveibeenpwned.com/Subscription>, <https://haveibeenpwned.com/API/v3>
 - Gmail add-on scopes: <https://developers.google.com/gmail/add-ons/concepts/scopes>; CASA: <https://support.google.com/cloud/answer/13465431>, <https://www.stingrai.io/blog/google-casa-assessment-2026>
 - Workspace user data policy: <https://developers.google.com/workspace/gmail/api/policy>, <https://workspace.google.com/blog/ai-and-machine-learning/api-policy-protections>
+- Microsoft anti-spam headers: <https://learn.microsoft.com/defender-office-365/message-headers-eop-mdo>;
+  Graph MIME and headers: <https://learn.microsoft.com/graph/outlook-get-mime-message>,
+  <https://learn.microsoft.com/graph/api/message-get>; publisher verification and consent:
+  <https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview>,
+  <https://techcommunity.microsoft.com/t5/microsoft-entra-blog/publisher-verification-and-app-consent-policies-are-now/ba-p/1257374>;
+  Outlook add-in headers: <https://learn.microsoft.com/office/dev/add-ins/outlook/internet-headers>;
+  saving from Outlook: <https://www.codetwo.com/kb/export-email-to-file/>
 - LLM phishing detection and prompt injection: <https://arxiv.org/abs/2512.10104>,
   <https://arxiv.org/html/2602.05484>, <https://arxiv.org/pdf/2603.25056>,
   <https://spectrum.ieee.org/ai-agent-phishing>

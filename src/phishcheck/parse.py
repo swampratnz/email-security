@@ -17,6 +17,7 @@ from email.utils import getaddresses, parseaddr
 
 from .domains import normalise_host
 from .html_reader import HtmlView, read_html
+from .outlook_msg import MsgError, is_msg, msg_to_mime
 
 # Gmail's "Show original" page puts a summary table above the message source; when a
 # user pastes the whole page, skip down to the first real header line.
@@ -66,6 +67,9 @@ class ParsedEmail:
     attachments: list[Attachment]
     raw_from: str = ""
     recipients: list[Address] = field(default_factory=list)
+    # "eml", "headers_only", "outlook_msg", "outlook_msg_no_headers", "outlook_msg_unreadable"
+    source: str = "eml"
+    notes: list[str] = field(default_factory=list)
 
     def header_values(self, name: str) -> list[str]:
         name = name.lower()
@@ -179,6 +183,16 @@ def strip_show_original_preamble(raw: bytes) -> bytes:
 def parse_message(raw: bytes | str) -> ParsedEmail:
     if isinstance(raw, str):
         raw = raw.encode("utf-8", errors="surrogateescape")
+    source, notes = "eml", []
+    if is_msg(raw):
+        try:
+            conv = msg_to_mime(raw)
+            raw = conv.mime
+            source = "outlook_msg" if conv.has_transport_headers else "outlook_msg_no_headers"
+            if conv.rtf_only:
+                notes.append("The .msg file stores its body only as RTF, which is not read; links and text in the body were not checked.")
+        except MsgError:
+            raw, source = b"", "outlook_msg_unreadable"
     raw = strip_show_original_preamble(raw.lstrip())
     msg: EmailMessage = BytesParser(policy=policy.default).parsebytes(raw)  # type: ignore[assignment]
 
@@ -213,18 +227,26 @@ def parse_message(raw: bytes | str) -> ParsedEmail:
     raw_from = _raw_header(msg, "From")
     return_path = parseaddr(_header_str(msg, "Return-Path"))[1]
 
+    headers = _all_headers(msg)
+    text_body = "\n".join(text_parts)
+    if (source == "eml" and not text_body.strip() and not html_body.strip() and not attachments
+            and any(k.lower() in ("received", "authentication-results") for k, _ in headers)):
+        source = "headers_only"
+
     return ParsedEmail(
-        headers=_all_headers(msg),
+        headers=headers,
         from_=_addresses(raw_from),
         reply_to=_addresses(_raw_header(msg, "Reply-To")),
         return_path=return_path,
         subject=_header_str(msg, "Subject"),
         date=_header_str(msg, "Date"),
         message_id=_header_str(msg, "Message-ID"),
-        text_body="\n".join(text_parts),
+        text_body=text_body,
         html_body=html_body,
         html=read_html(html_body) if html_body else HtmlView(),
         attachments=attachments,
         raw_from=raw_from,
         recipients=_addresses(_raw_header(msg, "Delivered-To")) or _addresses(_raw_header(msg, "To")),
+        source=source,
+        notes=notes,
     )

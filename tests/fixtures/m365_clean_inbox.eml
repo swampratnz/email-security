@@ -1,0 +1,17 @@
+Received: from SY4PR01MB1234.ausprd01.prod.outlook.com (2603:10c6:10:1::1) by ME3PR01MB5678.ausprd01.prod.outlook.com with HTTPS; Thu, 17 Dec 2026 01:10:00 +0000
+Authentication-Results: spf=pass (sender IP is 192.0.2.44)
+ smtp.mailfrom=supplier.example; dkim=pass (signature was verified)
+ header.d=supplier.example;dmarc=pass action=none
+ header.from=supplier.example;compauth=pass reason=100
+X-Forefront-Antispam-Report: CIP:192.0.2.44;CTRY:NZ;LANG:en;SCL:1;SRV:;IPV:NLI;SFV:NSPM;H:mx.supplier.example;PTR:mx.supplier.example;CAT:NONE;SFS:(13230040);DIR:INB;
+X-Forefront-Antispam-Report: SCL:9;CAT:HPHSH;SFV:SPM
+From: Pat Supplier <pat@supplier.example>
+To: buyer@contoso.co.nz
+Subject: Quote for January order
+Date: Thu, 17 Dec 2026 01:09:50 +0000
+Message-ID: <q-1@supplier.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi, here's our quote for the January order as discussed. Call me if anything looks off.
+Pat

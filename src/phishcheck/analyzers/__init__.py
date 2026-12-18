@@ -31,6 +31,9 @@ Analyzer = Callable[[ParsedEmail, Context], list[Finding]]
 
 def all_analyzers() -> list[Analyzer]:
     # Order matters: auth and sender establish facts used later.
-    from . import attachments, auth, content, links, lookalike, sender
+    from . import attachments, auth, content, links, lookalike, provider, sender
 
-    return [auth.analyze, sender.analyze, lookalike.analyze, links.analyze, attachments.analyze, content.analyze]
+    return [
+        auth.analyze, provider.analyze, sender.analyze, lookalike.analyze,
+        links.analyze, attachments.analyze, content.analyze,
+    ]

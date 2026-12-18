@@ -10,6 +10,7 @@ import re
 
 from ..domains import (
     edit_distance,
+    host_matches,
     is_mixed_script,
     load_brands,
     registrable_domain,
@@ -52,6 +53,10 @@ def check_host(host: str) -> tuple[str, Severity, str, dict] | None:
         return None
     brands = load_brands()
     if any(b.owns(host) for b in brands):
+        return None
+    # Microsoft 365 tenant addresses (contoso.onmicrosoft.com) are reported by the sender
+    # analyzer; they aren't look-alikes of Microsoft.
+    if host_matches(host, "onmicrosoft.com"):
         return None
 
     uni = to_unicode(host)

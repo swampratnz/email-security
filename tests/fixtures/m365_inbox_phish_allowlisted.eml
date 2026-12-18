@@ -1,0 +1,20 @@
+Received: from SY4PR01MB1234.ausprd01.prod.outlook.com (2603:10c6:10:1::1) by ME3PR01MB5678.ausprd01.prod.outlook.com with HTTPS; Wed, 16 Dec 2026 21:04:11 +0000
+Authentication-Results: spf=pass (sender IP is 198.51.100.20)
+ smtp.mailfrom=billing-portal.example; dkim=none (message not signed)
+ header.d=none;dmarc=none action=none header.from=billing-portal.example;compauth=softpass
+ reason=201
+X-Forefront-Antispam-Report: CIP:198.51.100.20;CTRY:US;LANG:en;SCL:-1;SRV:;IPV:NLI;SFV:SKA;H:mail.billing-portal.example;PTR:mail.billing-portal.example;CAT:PHSH;SFS:(13230040)(4636009);DIR:INB;
+X-MS-Exchange-Organization-SCL: -1
+X-Microsoft-Antispam: BCL:0;
+From: Accounts Payable <ap@billing-portal.example>
+To: finance@contoso.co.nz
+Subject: Remittance advice - payment confirmation
+Date: Wed, 16 Dec 2026 21:04:00 +0000
+Message-ID: <rem-889@billing-portal.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Please find your remittance advice. View the document to confirm payment.</p>
+<p><a href="https://nam12.safelinks.protection.outlook.com/?url=https%3A%2F%2Fremit-docs.pages.dev%2Fview&amp;data=05%7C02&amp;reserved=0">View remittance</a></p>
+</body></html>

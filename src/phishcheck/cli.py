@@ -17,8 +17,8 @@ def main(argv: list[str] | None = None) -> int:
         description="Check an email message for signs of phishing. Works offline; never opens "
         "links or attachments.",
     )
-    p.add_argument("files", nargs="+", help="Raw message files (.eml), or - for stdin. "
-                   "Gmail: More > Download message, or Show original > Copy to clipboard.")
+    p.add_argument("files", nargs="+", help="Message files (.eml or Outlook .msg), pasted "
+                   "headers or source, or - for stdin. Gmail: Download message. Outlook: save as .msg.")
     p.add_argument("--json", action="store_true", help="Output JSON (one object per file; a list if several).")
     p.add_argument("--excerpt", type=int, default=0, metavar="N",
                    help="Include the first N characters of the visible body, marked as untrusted.")

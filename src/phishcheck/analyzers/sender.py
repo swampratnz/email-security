@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from ..domains import Brand, is_free_mail, load_brands, registrable_domain
+from ..domains import Brand, host_matches, is_free_mail, load_brands, registrable_domain
 from ..models import Finding, Severity
 from ..parse import ParsedEmail
 from . import Context
@@ -33,6 +33,16 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     findings: list[Finding] = []
     sender = email.sender
 
+    if (sender is None or "@" not in sender.address) and email.source == "outlook_msg_no_headers":
+        findings.append(
+            Finding(
+                "sender.not_recorded", CAT, Severity.INFO,
+                "The .msg file doesn't record an internet sender address",
+                "Normal for drafts and sent items saved from Outlook. Sender checks were skipped.",
+            )
+        )
+        return findings
+
     if sender is None or "@" not in sender.address:
         findings.append(
             Finding(
@@ -56,6 +66,18 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 "Multiple From addresses are rare in genuine mail and can confuse which one "
                 "your mail app shows.",
                 {"from": [a.address for a in email.from_]},
+            )
+        )
+
+    if host_matches(domain, "onmicrosoft.com"):
+        findings.append(
+            Finding(
+                "sender.default_tenant_domain", CAT, Severity.MEDIUM,
+                "Sent from a default Microsoft 365 trial address (onmicrosoft.com)",
+                f"'{sender.address}' uses the address Microsoft gives every new Microsoft 365 "
+                "account. Anyone can create one in minutes; established organisations send "
+                "from their own domain.",
+                {"address": sender.address},
             )
         )
 

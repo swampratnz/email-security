@@ -66,8 +66,13 @@ def parse_authentication_results(value: str) -> AuthResults | None:
     head_tokens = head.split()
     if not head_tokens:
         return None
+    # Microsoft 365 omits the authserv-id and starts straight with "spf=...".
+    if "=" in head_tokens[0]:
+        authserv_id, result_segments = "", segments
+    else:
+        authserv_id, result_segments = head_tokens[0].lower(), segments[1:]
     results = []
-    for seg in segments[1:]:
+    for seg in result_segments:
         text, comments = _split_comments(seg)
         tokens = text.split()
         if not tokens or "=" not in tokens[0]:
@@ -81,7 +86,7 @@ def parse_authentication_results(value: str) -> AuthResults | None:
         results.append(
             MethodResult(method.split("/")[0].lower(), result.lower(), props, " ".join(comments))
         )
-    return AuthResults(authserv_id=head_tokens[0].lower(), results=results)
+    return AuthResults(authserv_id=authserv_id, results=results)
 
 
 def select_trusted(email: ParsedEmail, ctx: Context) -> AuthResults | None:
@@ -95,6 +100,23 @@ def select_trusted(email: ParsedEmail, ctx: Context) -> AuthResults | None:
                 return p
         return None
     return parsed[0]
+
+
+_COMPAUTH_REASONS = {
+    "000": "the message failed explicit authentication (DMARC)",
+    "001": "the message failed Microsoft's implicit authentication",
+    "1xx": "authentication passed",
+    "2xx": "soft-passed implicit authentication",
+    "3xx": "not checked for composite authentication",
+    "4xx": "bypassed authentication checks",
+    "6xx": "the message claims to be from your own organisation but failed authentication",
+    "7xx": "passed due to an anti-spoofing allow",
+    "9xx": "an admin rule overrode the result",
+}
+
+
+def _is_microsoft(email: ParsedEmail) -> bool:
+    return any(k.lower().startswith(("x-ms-exchange", "x-forefront-antispam", "x-microsoft-antispam")) for k, _ in email.headers)
 
 
 def _domain_of(value: str) -> str:
@@ -124,15 +146,18 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     summary = {m: (ar.get(m)[0].result if ar.get(m) else "none") for m in ("spf", "dkim", "dmarc")}
     if any(r.result == "pass" for r in ar.get("dkim")):
         summary["dkim"] = "pass"
-    ctx.facts["auth_summary"] = {"authserv_id": ar.authserv_id, **summary}
-    evidence_base = {"authserv_id": ar.authserv_id, "from_domain": from_domain}
+    authserv = ar.authserv_id or ("Microsoft 365" if ar.get("compauth") or _is_microsoft(email) else "receiving server")
+    ctx.facts["auth_summary"] = {"authserv_id": authserv, **summary}
+    if ar.get("compauth"):
+        ctx.facts["auth_summary"]["compauth"] = ar.get("compauth")[0].result
+    evidence_base = {"authserv_id": authserv, "from_domain": from_domain}
 
     # DMARC: the result that actually ties the visible From domain to the sender.
     dmarc = ar.get("dmarc")
     if dmarc:
         d = dmarc[0]
         header_from = normalise_host(d.props.get("header.from", ""))
-        policy = ""
+        policy = d.props.get("action", "")  # Microsoft: action=none|quarantine|reject|oreject
         m = re.search(r"\bp=(\w+)", d.comment, re.I)
         if m:
             policy = m.group(1).lower()
@@ -180,6 +205,16 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                     ev,
                 )
             )
+        elif d.result == "bestguesspass":
+            findings.append(
+                Finding(
+                    "auth.dmarc_bestguess", CAT, Severity.INFO,
+                    f"The sender domain '{header_from or from_domain}' matches, but publishes no DMARC policy",
+                    "Microsoft found the message consistent with the From domain, but the domain "
+                    "doesn't publish a DMARC policy, so this is a weaker check than a DMARC pass.",
+                    ev,
+                )
+            )
         elif d.result in ("temperror", "permerror"):
             findings.append(
                 Finding(
@@ -224,6 +259,23 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 "The message's digital signature is invalid (DKIM fail)",
                 "The message was altered after signing, or the signature is fake.",
                 {**evidence_base, "domains": [r.props.get("header.d") or _domain_of(r.props.get("header.i", "")) for r in dkim]},
+            )
+        )
+
+    # Microsoft's composite authentication: its own verdict on whether the sender is
+    # spoofed, combining SPF, DKIM, DMARC and its implicit checks. Only reported when it
+    # adds something beyond a DMARC failure already reported above.
+    comp = ar.get("compauth")
+    if comp and comp[0].result == "fail" and not (dmarc and dmarc[0].result == "fail"):
+        reason = comp[0].props.get("reason", "")
+        findings.append(
+            Finding(
+                "auth.compauth_fail", CAT, Severity.HIGH,
+                "Microsoft could not verify the sender (composite authentication failed)",
+                "Microsoft 365's combined sender check failed"
+                + (f" (reason {reason}: {_COMPAUTH_REASONS.get(reason[:1] + 'xx', _COMPAUTH_REASONS.get(reason, 'see Microsoft documentation'))})" if reason else "")
+                + ". The From address is probably spoofed.",
+                {**evidence_base, "reason": reason},
             )
         )
 

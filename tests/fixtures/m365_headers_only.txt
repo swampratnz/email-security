@@ -1,0 +1,12 @@
+Received: from SY4PR01MB1234.ausprd01.prod.outlook.com (2603:10c6:10:1::1) by ME3PR01MB5678.ausprd01.prod.outlook.com with HTTPS; Thu, 17 Dec 2026 03:00:00 +0000
+Authentication-Results: spf=pass (sender IP is 198.51.100.9)
+ smtp.mailfrom=contoso-it.onmicrosoft.com; dkim=pass (signature was verified)
+ header.d=contoso-it.onmicrosoft.com;dmarc=pass action=none header.from=contoso-it.onmicrosoft.com;compauth=pass reason=100
+X-Forefront-Antispam-Report: CIP:198.51.100.9;CTRY:US;LANG:en;SCL:1;SRV:;IPV:NLI;SFV:NSPM;CAT:NONE;DIR:INB;
+From: Contoso IT Helpdesk <helpdesk@contoso-it.onmicrosoft.com>
+To: staff@contoso.co.nz
+Subject: Action required: re-validate your Microsoft 365 mailbox
+Date: Thu, 17 Dec 2026 02:59:00 +0000
+Message-ID: <x@contoso-it.onmicrosoft.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8

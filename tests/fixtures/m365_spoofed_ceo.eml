@@ -1,0 +1,14 @@
+Received: from SY4PR01MB1234.ausprd01.prod.outlook.com by ME3PR01MB5678.ausprd01.prod.outlook.com with HTTPS; Thu, 17 Dec 2026 02:00:00 +0000
+Authentication-Results: spf=fail (sender IP is 203.0.113.66)
+ smtp.mailfrom=contoso.co.nz; dkim=none (message not signed)
+ header.d=none;dmarc=none action=none header.from=contoso.co.nz;compauth=fail
+ reason=601
+X-Forefront-Antispam-Report: CIP:203.0.113.66;CTRY:RU;LANG:en;SCL:5;SRV:;IPV:NLI;SFV:SPM;H:vps.example;PTR:;CAT:SPOOF;SFS:(13230040);DIR:INB;
+From: Jordan Lee <ceo@contoso.co.nz>
+To: accounts@contoso.co.nz
+Subject: Quick favour
+Date: Thu, 17 Dec 2026 01:59:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Are you at your desk? I need you to buy some gift cards for a client today. Reply here.

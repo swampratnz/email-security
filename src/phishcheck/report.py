@@ -50,8 +50,29 @@ def _summary(level: str, findings: list[Finding]) -> str:
     return f"{lead}: {top}."
 
 
+_SOURCE_NOTES = {
+    "headers_only": "Only the message headers were provided, so links, attachments and the "
+    "message text were not checked.",
+    "outlook_msg": "Read from an Outlook .msg file: the body and attachments were rebuilt from "
+    "the file's contents.",
+    "outlook_msg_no_headers": "The Outlook .msg file has no internet headers (normal for drafts "
+    "and sent items), so sender details come from Outlook's own fields and authentication "
+    "could not be checked.",
+    "outlook_msg_unreadable": "The file looks like an Outlook .msg file but could not be read.",
+}
+
+
 def _limitations(email: ParsedEmail, ctx: Context) -> list[str]:
     out = []
+    if email.source in _SOURCE_NOTES:
+        out.append(_SOURCE_NOTES[email.source])
+    out += email.notes
+    provider = ctx.facts.get("provider")
+    if provider and not any(f.category == "provider" and f.severity > Severity.INFO for f in ctx.facts.get("_findings", [])):
+        out.append(
+            f"{provider['name']}'s filter did not flag this message. That is not evidence it is "
+            "safe: everything in your inbox got past that filter."
+        )
     if not ctx.facts.get("auth_checked"):
         out.append(
             "Sender authentication (SPF, DKIM, DMARC) was not checked: the message has no "
@@ -87,6 +108,7 @@ class Report:
 
     def __post_init__(self) -> None:
         self.findings = sorted(self.findings, key=lambda f: (-f.severity, f.category, f.id))
+        self.ctx.facts["_findings"] = self.findings
         self.level, self.score = verdict(self.findings)
 
     def to_dict(self) -> dict[str, Any]:
@@ -108,10 +130,12 @@ class Report:
                 "subject": e.subject,
                 "date": e.date,
                 "message_id": e.message_id,
+                "source": e.source,
                 "link_count": self.ctx.facts.get("link_count", 0),
                 "attachments": self.ctx.facts.get("attachments", []),
             },
             "authentication": self.ctx.facts.get("auth_summary"),
+            "provider_verdict": self.ctx.facts.get("provider"),
             "findings": [f.to_dict() for f in self.findings],
             "limitations": _limitations(e, self.ctx),
         }
@@ -133,7 +157,8 @@ class Report:
             lines.append(f"Reply-To: {', '.join(m['reply_to'])}")
         if d["authentication"]:
             a = d["authentication"]
-            lines.append(f"Auth:    SPF {a['spf']}, DKIM {a['dkim']}, DMARC {a['dmarc']} (by {a['authserv_id']})")
+            comp = f", compauth {a['compauth']}" if "compauth" in a else ""
+            lines.append(f"Auth:    SPF {a['spf']}, DKIM {a['dkim']}, DMARC {a['dmarc']}{comp} (by {a['authserv_id']})")
         lines.append("")
         shown = [f for f in self.findings if f.severity > Severity.INFO] or self.findings
         if shown:
