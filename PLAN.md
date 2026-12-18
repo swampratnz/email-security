@@ -1,6 +1,6 @@
 # Email phishing checker for Claude: research and plan
 
-Status: proposal, nothing built yet. December 2026.
+Status: plan agreed in outline (public, free and open source); nothing built yet. December 2026.
 
 ## 1. The problem, stated honestly
 
@@ -213,13 +213,26 @@ becomes "a phishing checker that uses Claude", D beats B and C.
 | 4. Public launch of A | Submit to the Anthropic community plugin directory; README for non-technical users |
 | 5. Decide B or D | Based on usage: B if users are Claude-first, D if they're Gmail-first |
 
-## 7. Decisions still needed
+## 7. Decisions
 
-1. **Free/open-source or paid?** This decides which threat-intel sources are allowed.
-2. **Claude-plugin-first (Route A, then B) or Gmail-add-on-first (Route D)?** I recommend A
-   first: cheapest, fastest, and it tests demand before any Google approval.
-3. **Language:** Python (recommended).
-4. **Licence** if open source: MIT or Apache-2.0.
+| Decision | Choice | Consequence |
+|---|---|---|
+| Audience | Public | Section 6 |
+| Business model | **Free and open source** | Safe Browsing, VirusTotal public API, URLhaus and PhishTank terms are compatible. **Each user supplies their own API keys**: we never ship a shared key, so usage stays within each provider's per-user terms and a commercial fork carries its own licensing obligations |
+| First route | Route A (skill on Claude's Gmail connector), proposed | No Google approval needed to launch |
+| Language | Python, proposed | |
+| Licence | Apache-2.0, proposed (explicit patent grant; MIT is the simpler alternative) | Add `LICENSE` with the first code commit |
+
+Open-source specifics:
+
+- **No telemetry.** Nothing leaves the user's machine except the opt-in lookups they've
+  configured. Say so in the README.
+- **The test corpus must be shareable.** Use public phishing corpora plus synthetic
+  legitimate mail; never commit real personal emails, not even the maintainer's own.
+- **Security policy.** Add `SECURITY.md` with a private disclosure route: bypasses of the
+  detector are vulnerabilities.
+- **The brand/lookalike list is a natural community contribution** (country-specific banks,
+  couriers, tax agencies), so it should be a plain data file with a contribution guide.
 
 ## Sources
 
