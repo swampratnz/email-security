@@ -1,0 +1,17 @@
+Authentication-Results: mx.google.com;
+       spf=pass smtp.mailfrom=ceo@acme-widgets.co.nz;
+       dkim=pass header.i=@acme-widgets.co.nz;
+       dmarc=pass (p=NONE) header.from=acme-widgets.co.nz
+From: Jordan Lee <ceo@acme-widgets.co.nz>
+Reply-To: jordan.lee.ceo@outlook.com
+To: accounts@acme-widgets.co.nz
+Subject: Urgent payment today
+Date: Thu, 17 Dec 2026 08:01:00 +1300
+Message-ID: <x1@acme-widgets.co.nz>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi, I need you to process a supplier payment today before 3pm. I'm in meetings all
+day so just reply to this email and I'll send the new bank details. Keep this quiet for now.
+
+Jordan

@@ -1,0 +1,7 @@
+From: =?bogus?Q?=FF?= <<<@@
+Subject: =?utf-8?B?not base64!!?=
+Content-Type: multipart/mixed; boundary=
+Content-Transfer-Encoding: base64
+
+%%% not really base64 ÿþ
+<a href="http://[::1">broken</a>

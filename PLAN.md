@@ -1,6 +1,6 @@
 # Email phishing checker for Claude: research and plan
 
-Status: plan agreed in outline (public, free and open source); nothing built yet. December 2026.
+Status: phase 1 (offline analyzer) built; see "Phase 1 results" below. December 2026.
 
 ## 1. The problem, stated honestly
 
@@ -212,6 +212,36 @@ becomes "a phishing checker that uses Claude", D beats B and C.
 | 3. Injection red-team + public eval | Published accuracy numbers and disclaimer wording |
 | 4. Public launch of A | Submit to the Anthropic community plugin directory; README for non-technical users |
 | 5. Decide B or D | Based on usage: B if users are Claude-first, D if they're Gmail-first |
+
+## Phase 1 results
+
+The offline analyzer is in `src/phishcheck` (standard library only, 150+ tests, CI on
+Python 3.10 to 3.13). Measured with `scripts/evaluate.py`:
+
+- **False positives:** 3 of 2,500 legitimate messages (0.1%), SpamAssassin `easy_ham`.
+  That corpus is from 2002, so the rate on modern HTML-heavy mail is **not yet known**.
+  Getting a modern, shareable legitimate corpus is the top follow-up.
+- **Detection:** 601 of 822 real phishing messages flagged (73%), 22% as high risk,
+  Nazario corpus 2023 and 2024. Checks were tuned after examining this corpus's misses,
+  so this figure is optimistic.
+- What's left is mostly plain-language credential lures with no technical tricks, which is
+  exactly what Claude's reading of the content (phase 2) and network checks (phase 4) are for.
+
+Things the build turned up that change the plan:
+
+- **Python's email parser can be tricked about the sender.** For
+  `From: a@bank.example <x@evil.example>`, the standard library reports `a@bank.example`
+  while mail apps show and reply to `x@evil.example`. The analyzer now reads address
+  headers the way mail apps do. Any tool built on the standard parser should be checked
+  for this.
+- **The biggest single class of phishing was "your own IT department".** Fake
+  mailbox-quota and password-expiry notices that use the recipient's own domain in the
+  sender name were 28% of the phishing corpus. It's now a dedicated check.
+- **Hidden text alone isn't a useful signal.** Newsletters hide preview text routinely.
+  Instructions addressed to an AI are, though: no genuine email contains them.
+
+Next: the Claude skill (phase 2), which runs this analyzer on a message the user supplies
+and uses the Gmail connector for context.
 
 ## 7. Decisions
 

@@ -1,0 +1,249 @@
+"""Sender authentication: SPF, DKIM and DMARC as recorded by the receiving server.
+
+We do not re-verify signatures (that needs DNS lookups and the message exactly as
+received). We read the ``Authentication-Results`` header the receiving server added.
+Anyone can put a fake ``Authentication-Results`` header in a message they send, so only
+the topmost one (added last, by the recipient's own server) is trusted, or one from an
+explicitly trusted server such as ``mx.google.com``.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from ..domains import is_free_mail, normalise_host, registrable_domain
+from ..models import Finding, Severity
+from ..parse import ParsedEmail
+from . import Context
+
+CAT = "auth"
+
+
+@dataclass
+class MethodResult:
+    method: str
+    result: str
+    props: dict[str, str] = field(default_factory=dict)
+    comment: str = ""
+
+
+@dataclass
+class AuthResults:
+    authserv_id: str
+    results: list[MethodResult]
+
+    def get(self, method: str) -> list[MethodResult]:
+        return [r for r in self.results if r.method == method]
+
+
+def _split_comments(value: str) -> tuple[str, list[str]]:
+    """Remove (possibly nested) RFC 5322 comments, returning text and the comments."""
+    out, comments, depth, buf = [], [], 0, []
+    for ch in value:
+        if ch == "(":
+            depth += 1
+            if depth == 1:
+                buf = []
+                continue
+        elif ch == ")" and depth:
+            depth -= 1
+            if depth == 0:
+                comments.append("".join(buf))
+                out.append(" ")
+                continue
+        if depth:
+            buf.append(ch)
+        else:
+            out.append(ch)
+    return "".join(out), comments
+
+
+def parse_authentication_results(value: str) -> AuthResults | None:
+    value = " ".join(value.split())
+    segments = value.split(";")
+    head, _ = _split_comments(segments[0])
+    head_tokens = head.split()
+    if not head_tokens:
+        return None
+    results = []
+    for seg in segments[1:]:
+        text, comments = _split_comments(seg)
+        tokens = text.split()
+        if not tokens or "=" not in tokens[0]:
+            continue
+        method, result = tokens[0].split("=", 1)
+        props = {}
+        for tok in tokens[1:]:
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                props[k.lower()] = v.strip('"')
+        results.append(
+            MethodResult(method.split("/")[0].lower(), result.lower(), props, " ".join(comments))
+        )
+    return AuthResults(authserv_id=head_tokens[0].lower(), results=results)
+
+
+def select_trusted(email: ParsedEmail, ctx: Context) -> AuthResults | None:
+    parsed = [p for p in (parse_authentication_results(v) for v in email.header_values("Authentication-Results")) if p]
+    if not parsed:
+        return None
+    trusted = [t.lower() for t in ctx.options.trusted_authserv_ids]
+    if trusted:
+        for p in parsed:
+            if p.authserv_id in trusted:
+                return p
+        return None
+    return parsed[0]
+
+
+def _domain_of(value: str) -> str:
+    value = value.strip().lstrip("@")
+    return normalise_host(value.rsplit("@", 1)[-1]) if value else ""
+
+
+def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
+    findings: list[Finding] = []
+    ar = select_trusted(email, ctx)
+    from_domain = email.sender.domain if email.sender else ""
+    ctx.facts["auth_checked"] = ar is not None
+    ctx.facts["dmarc_pass"] = False
+
+    if ar is None:
+        findings.append(
+            Finding(
+                "auth.missing", CAT, Severity.INFO,
+                "Sender authentication results not available",
+                "The message has no Authentication-Results header from a trusted receiving "
+                "server, so SPF, DKIM and DMARC could not be checked. This is normal for "
+                "copied or forwarded messages; it is not itself a sign of phishing.",
+            )
+        )
+        return findings
+
+    summary = {m: (ar.get(m)[0].result if ar.get(m) else "none") for m in ("spf", "dkim", "dmarc")}
+    if any(r.result == "pass" for r in ar.get("dkim")):
+        summary["dkim"] = "pass"
+    ctx.facts["auth_summary"] = {"authserv_id": ar.authserv_id, **summary}
+    evidence_base = {"authserv_id": ar.authserv_id, "from_domain": from_domain}
+
+    # DMARC: the result that actually ties the visible From domain to the sender.
+    dmarc = ar.get("dmarc")
+    if dmarc:
+        d = dmarc[0]
+        header_from = normalise_host(d.props.get("header.from", ""))
+        policy = ""
+        m = re.search(r"\bp=(\w+)", d.comment, re.I)
+        if m:
+            policy = m.group(1).lower()
+        ev = {**evidence_base, "header_from": header_from, "policy": policy}
+        if header_from and from_domain and header_from != from_domain:
+            findings.append(
+                Finding(
+                    "auth.header_from_mismatch", CAT, Severity.MEDIUM,
+                    "Authentication result is for a different From domain",
+                    f"DMARC was evaluated for '{header_from}' but the From address is at "
+                    f"'{from_domain}'. The message may have more than one From header.",
+                    ev,
+                )
+            )
+        if d.result == "pass":
+            ctx.facts["dmarc_pass"] = True
+            findings.append(
+                Finding(
+                    "auth.dmarc_pass", CAT, Severity.INFO,
+                    f"The sender domain '{header_from or from_domain}' is verified (DMARC pass)",
+                    "The message really did come from the domain in the From address. This "
+                    "does not mean the domain is trustworthy: attackers can pass DMARC for "
+                    "lookalike domains they own.",
+                    ev,
+                )
+            )
+        elif d.result == "fail":
+            findings.append(
+                Finding(
+                    "auth.dmarc_fail", CAT, Severity.HIGH,
+                    "The From address is forged or unverified (DMARC fail)",
+                    f"The receiving server could not confirm the message came from "
+                    f"'{header_from or from_domain}'. Genuine mail from organisations with "
+                    "DMARC set up passes this check.",
+                    ev,
+                )
+            )
+        elif d.result == "none":
+            findings.append(
+                Finding(
+                    "auth.dmarc_none", CAT, Severity.LOW,
+                    "The sender domain publishes no DMARC policy",
+                    f"'{from_domain}' has no DMARC record, so nothing stops others from "
+                    "sending mail that claims to be from it.",
+                    ev,
+                )
+            )
+        elif d.result in ("temperror", "permerror"):
+            findings.append(
+                Finding(
+                    "auth.dmarc_error", CAT, Severity.LOW,
+                    "DMARC could not be evaluated",
+                    f"The receiving server reported DMARC '{d.result}'.",
+                    ev,
+                )
+            )
+
+    # SPF
+    spf = ar.get("spf")
+    if spf:
+        s = spf[0]
+        ev = {**evidence_base, "smtp_mailfrom": s.props.get("smtp.mailfrom", "")}
+        if s.result == "fail":
+            findings.append(
+                Finding(
+                    "auth.spf_fail", CAT, Severity.MEDIUM,
+                    "The sending server is not authorised for the sender's domain (SPF fail)",
+                    "The domain owner says this server may not send its mail. Forwarded mail "
+                    "can also fail SPF, so this matters most alongside other findings.",
+                    ev,
+                )
+            )
+        elif s.result == "softfail":
+            findings.append(
+                Finding(
+                    "auth.spf_softfail", CAT, Severity.LOW,
+                    "The sending server is probably not authorised (SPF softfail)",
+                    "The domain owner marks this server as unlikely to be legitimate.",
+                    ev,
+                )
+            )
+
+    # DKIM
+    dkim = ar.get("dkim")
+    if dkim and not any(r.result == "pass" for r in dkim) and any(r.result == "fail" for r in dkim):
+        findings.append(
+            Finding(
+                "auth.dkim_fail", CAT, Severity.MEDIUM,
+                "The message's digital signature is invalid (DKIM fail)",
+                "The message was altered after signing, or the signature is fake.",
+                {**evidence_base, "domains": [r.props.get("header.d") or _domain_of(r.props.get("header.i", "")) for r in dkim]},
+            )
+        )
+
+    # Without a DMARC verdict, check whether anything that passed is for the From domain.
+    if not dmarc and from_domain and not is_free_mail(from_domain):
+        passed_domains = {
+            registrable_domain(r.props.get("header.d") or _domain_of(r.props.get("header.i", "")))
+            for r in dkim
+            if r.result == "pass"
+        } | {registrable_domain(_domain_of(r.props.get("smtp.mailfrom", ""))) for r in spf if r.result == "pass"}
+        passed_domains.discard("")
+        if passed_domains and registrable_domain(from_domain) not in passed_domains:
+            findings.append(
+                Finding(
+                    "auth.unaligned", CAT, Severity.MEDIUM,
+                    "Authentication passed, but for a different domain than the From address",
+                    f"Checks passed for {sorted(passed_domains)}, not for '{from_domain}', so "
+                    "the From address itself is unverified.",
+                    {**evidence_base, "passed_domains": sorted(passed_domains)},
+                )
+            )
+
+    return findings

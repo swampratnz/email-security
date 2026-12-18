@@ -1,0 +1,27 @@
+Original Message
+Message ID	<CAF123@mail.gmail.com>
+Created at:	Tue, Dec 15, 2026 at 9:12 AM (Delivered after 1 second)
+From:	Sam Friend <sam.friend@gmail.com>
+To:	reader@example.org
+Subject:	Dinner on Saturday?
+SPF:	PASS with IP 192.0.2.1 Learn more
+DKIM:	'PASS' with domain gmail.com Learn more
+DMARC:	'PASS' Learn more
+Download Original	Copy to clipboard	
+Delivered-To: reader@example.org
+Received: by 2002:a05:6000:1 with SMTP id y; Tue, 15 Dec 2026 09:12:01 +1300
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20230601;
+       spf=pass smtp.mailfrom=sam.friend@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com
+From: Sam Friend <sam.friend@gmail.com>
+To: reader@example.org
+Subject: Dinner on Saturday?
+Date: Tue, 15 Dec 2026 09:12:00 +1300
+Message-ID: <CAF123@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hey, are you still keen for dinner on Saturday?
+
+Sam

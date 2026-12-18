@@ -1,0 +1,16 @@
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@gmail.com header.s=20230601;
+       spf=pass smtp.mailfrom=sam.friend@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com
+From: Sam Friend <sam.friend@gmail.com>
+To: reader@example.org
+Subject: Dinner on Saturday?
+Date: Tue, 15 Dec 2026 09:12:00 +1300
+Message-ID: <CAF123@mail.gmail.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hey, are you still keen for dinner on Saturday? I booked the place we talked about,
+here's the menu: https://www.example-restaurant.co.nz/menu
+
+Sam

@@ -1,0 +1,37 @@
+Delivered-To: reader@example.org
+Received: by 2002:a05:6000:1:b0:1 with SMTP id x; Mon, 14 Dec 2026 18:02:11 -0800 (PST)
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@mailer.netflix.com header.s=s1 header.b=AbCdEf12;
+       spf=pass (google.com: domain of bounces@mailer.netflix.com designates 192.0.2.10 as permitted sender) smtp.mailfrom=bounces@mailer.netflix.com;
+       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=mailer.netflix.com
+Return-Path: <bounces@mailer.netflix.com>
+From: Netflix <info@mailer.netflix.com>
+To: reader@example.org
+Subject: New this week on Netflix
+Date: Mon, 14 Dec 2026 18:02:10 -0800
+Message-ID: <20261214.abc123@mailer.netflix.com>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+New this week on Netflix. Watch now: https://www.netflix.com/browse
+Manage your email preferences: https://www.netflix.com/EmailPreferences
+
+--b1
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>.x{color:red}</style><title>Netflix</title></head><body>
+<div style="display:none;max-height:0;overflow:hidden">See what's new this week, picked for you.</div>
+<table><tr><td>
+<h1>New this week</h1>
+<p>Shows and films picked for you.</p>
+<p><a href="https://www.netflix.com/browse?src=email">Watch now</a></p>
+<p><a href="https://click.list-manage.com/track/click?u=123&id=456">www.netflix.com/browse</a></p>
+<p><a href="https://www.netflix.com/EmailPreferences">Manage email preferences</a></p>
+<img src="https://assets.nflxext.com/logo.png" alt="Netflix" width="1" height="1">
+</td></tr></table>
+</body></html>
+
+--b1--

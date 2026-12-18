@@ -1,0 +1,146 @@
+"""Who the message claims to be from, and where replies would actually go."""
+
+from __future__ import annotations
+
+import re
+
+from ..domains import Brand, is_free_mail, load_brands, registrable_domain
+from ..models import Finding, Severity
+from ..parse import ParsedEmail
+from . import Context
+
+CAT = "sender"
+_EMAIL_IN_TEXT = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+", re.UNICODE)
+
+
+def brands_named_in(text: str) -> list[Brand]:
+    """Brands whose keywords appear as whole words (or, for '=' keywords, the whole text)."""
+    norm = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+    found = []
+    for brand in load_brands():
+        for kw in brand.keywords:
+            if kw.startswith("="):
+                if norm == kw[1:]:
+                    found.append(brand)
+                    break
+            elif re.search(r"(?<!\w)" + re.escape(kw) + r"(?!\w)", norm):
+                found.append(brand)
+                break
+    return found
+
+
+def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
+    findings: list[Finding] = []
+    sender = email.sender
+
+    if sender is None or "@" not in sender.address:
+        findings.append(
+            Finding(
+                "sender.missing", CAT, Severity.HIGH,
+                "The From address is missing or malformed",
+                f"Could not read a sender address from the From header: {email.raw_from!r}",
+                {"raw_from": email.raw_from[:200]},
+            )
+        )
+        return findings
+
+    domain = sender.domain
+    ctx.facts["sender_domain"] = domain
+    ctx.facts["sender_free_mail"] = is_free_mail(domain)
+
+    if len(email.from_) > 1:
+        findings.append(
+            Finding(
+                "sender.multiple_from", CAT, Severity.MEDIUM,
+                "The message lists more than one sender",
+                "Multiple From addresses are rare in genuine mail and can confuse which one "
+                "your mail app shows.",
+                {"from": [a.address for a in email.from_]},
+            )
+        )
+
+    # Display name that contains a different email address: "PayPal <service@paypal.com>" <x@evil.com>
+    for shown in _EMAIL_IN_TEXT.findall(sender.display_name):
+        if shown.lower() != sender.address.lower():
+            findings.append(
+                Finding(
+                    "sender.display_name_address", CAT, Severity.HIGH,
+                    "The sender's name shows a different email address",
+                    f"The name displays '{shown}', but the message actually comes from "
+                    f"'{sender.address}'. Mail apps that show only the name hide this.",
+                    {"display_name": sender.display_name, "address": sender.address},
+                )
+            )
+            break
+
+    # Display name claims a brand the sending domain doesn't belong to.
+    claimed = [b for b in brands_named_in(sender.display_name) if not b.owns(domain) or is_free_mail(domain)]
+    if claimed:
+        brand = claimed[0]
+        free = is_free_mail(domain)
+        ctx.facts["claimed_brand"] = brand.name
+        findings.append(
+            Finding(
+                "sender.brand_impersonation", CAT, Severity.HIGH if free else Severity.MEDIUM,
+                f"The sender's name says '{brand.name}', but the address is not one of theirs",
+                f"The message is from '{sender.address}'. {brand.name} sends from "
+                f"{', '.join(brand.domains[:4])}."
+                + (" It is a free personal email account, which organisations don't use for official mail." if free else ""),
+                {"display_name": sender.display_name, "address": sender.address, "brand": brand.name},
+            )
+        )
+
+    findings += _impersonates_recipient_org(email, domain)
+
+    # Replies go somewhere else.
+    for rt in email.reply_to:
+        rt_domain = rt.domain
+        if not rt_domain or registrable_domain(rt_domain) == registrable_domain(domain):
+            continue
+        free_rt = is_free_mail(rt_domain)
+        findings.append(
+            Finding(
+                "sender.reply_to_mismatch", CAT, Severity.HIGH if free_rt and not is_free_mail(domain) else Severity.LOW,
+                "Replies would go to a different address",
+                f"The message is from '{sender.address}' but replies go to '{rt.address}'."
+                + (" Sending from an organisation's address while collecting replies at a free "
+                   "email account is a common invoice and payment scam." if free_rt and not is_free_mail(domain) else
+                   " This is common in marketing mail, and a warning sign when the message asks you to reply with information or payment."),
+                {"from": sender.address, "reply_to": rt.address},
+            )
+        )
+        break
+
+    return findings
+
+
+def _impersonates_recipient_org(email: ParsedEmail, sender_domain: str) -> list[Finding]:
+    """'monkey.org Server <admin@unrelated.example>' sent to someone@monkey.org.
+
+    Fake 'your mailbox is full / your password expires' messages pretend to come from the
+    recipient's own email administrator. Organisations' real IT notices come from their
+    own domain.
+    """
+    sender_org = registrable_domain(sender_domain)
+    for rcpt in email.recipients:
+        rdomain = registrable_domain(rcpt.domain)
+        if not rdomain or is_free_mail(rdomain) or rdomain == sender_org:
+            continue
+        rlabel = rdomain.split(".")[0]
+        name = email.sender.display_name.lower() if email.sender else ""
+        named = rdomain in name or rcpt.address.lower() in name or (
+            len(rlabel) >= 4 and re.search(r"(?<![\w-])" + re.escape(rlabel) + r"(?![\w-])", name)
+        )
+        if named:
+            return [
+                Finding(
+                    "sender.impersonates_recipient_org", CAT, Severity.HIGH,
+                    "The sender's name uses your own organisation's name, but the email comes from outside it",
+                    f"The sender calls itself '{email.sender.display_name}', which refers to "
+                    f"'{rdomain}' (your address is at that domain), but the email was sent from "
+                    f"'{sender_domain}'. Fake 'mailbox full' and 'password expiring' notices use "
+                    "this trick; real notices from your own IT come from your own domain.",
+                    {"display_name": email.sender.display_name, "sender_domain": sender_domain, "recipient_domain": rdomain},
+                )
+            ]
+    return []

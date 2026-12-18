@@ -1,0 +1,44 @@
+{
+  "_comment": "Domain lists used by the analyzers. Matching includes subdomains.",
+  "free_mail": [
+    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "hotmail.co.uk", "live.com",
+    "msn.com", "yahoo.com", "yahoo.co.uk", "yahoo.co.nz", "yahoo.com.au", "ymail.com",
+    "aol.com", "icloud.com", "me.com", "mac.com", "proton.me", "protonmail.com", "pm.me",
+    "gmx.com", "gmx.net", "gmx.de", "mail.com", "yandex.com", "yandex.ru", "mail.ru",
+    "zoho.com", "zohomail.com", "qq.com", "163.com", "126.com", "xtra.co.nz", "tutanota.com",
+    "tuta.io", "fastmail.com", "hey.com", "bigpond.com", "optusnet.com.au"
+  ],
+  "shorteners": [
+    "bit.ly", "bitly.com", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
+    "rebrand.ly", "cutt.ly", "shorturl.at", "rb.gy", "t.ly", "tiny.cc", "s.id", "v.gd",
+    "shorte.st", "adf.ly", "bl.ink", "short.io", "tiny.one", "qrco.de", "l.ead.me"
+  ],
+  "free_hosting": [
+    "firebaseapp.com", "web.app", "pages.dev", "workers.dev", "github.io",
+    "netlify.app", "vercel.app", "glitch.me", "weebly.com", "wixsite.com", 
+    "blogspot.com", "sites.google.com", "forms.gle", "docs.google.com", "forms.office.com",
+    "notion.site", "webflow.io",
+    "jimdosite.com", "repl.co", "replit.app", "onrender.com",
+    "herokuapp.com", "azurewebsites.net", "web.core.windows.net", "storage.googleapis.com",
+    "s3.amazonaws.com", "typedream.app", "framer.app", "mailchimpsites.com", "canva.site", "dropboxusercontent.com"
+  ],
+  "high_abuse_hosting": [
+    "ipfs.io", "dweb.link", "cloudflare-ipfs.com", "w3s.link", "nftstorage.link", "fleek.co",
+    "4everland.io", "r2.dev", "000webhostapp.com"
+  ],
+  "link_wrappers": [
+    "safelinks.protection.outlook.com", "urldefense.com", "urldefense.proofpoint.com",
+    "sendgrid.net", "list-manage.com", "mandrillapp.com", "mailgun.org", "sparkpostmail.com",
+    "exacttarget.com", "rs6.net", "hubspotlinks.com", "hs-sites.com", "mjt.lu",
+    "mcsv.net", "klclick.com", "klclick1.com", "ct.sendgrid.net", "awstrack.me",
+    "mimecastprotect.com", "linkprotect.cudasvc.com", "click.mailerlite.com", "createsend.com",
+    "cmail19.com", "cmail20.com", "substack.com", "convertkit-mail.com", "beehiiv.com"
+  ],
+  "risky_tlds": [
+    "zip", "mov", "top", "xyz", "click", "country", "gq", "tk", "ml", "cf", "ga", "work",
+    "support", "rest", "cam", "icu", "sbs", "cfd", "bond", "lol", "quest", "beauty", "hair",
+    "skin", "makeup", "boats", "autos", "monster", "cyou", "buzz", "mom", "xin", "loan",
+    "win", "bid", "date", "racing", "download", "stream", "review", "accountant", "kim",
+    "party", "science", "trade", "webcam", "men", "su"
+  ]
+}
