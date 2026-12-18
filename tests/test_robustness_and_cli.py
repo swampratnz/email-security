@@ -12,7 +12,7 @@ from conftest import FIXTURES, fixture_bytes
 def test_random_bytes_never_crash():
     rng = random.Random(1234)
     seeds = [fixture_bytes(p.name) for p in FIXTURES.iterdir()]
-    for _ in range(300):
+    for _ in range(2000):
         base = bytearray(rng.choice(seeds))
         for _ in range(rng.randint(1, 40)):
             op = rng.random()

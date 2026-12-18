@@ -108,16 +108,19 @@ def _raw_header(msg: Message, name: str) -> str:
 
 
 def _all_headers(msg: Message) -> list[tuple[str, str]]:
+    """Every header in order, as raw text (unfolded, encoded-words decoded).
+
+    Deliberately avoids the email policy's structured header parsing, which raises on
+    some malformed input in some Python versions.
+    """
     out = []
-    try:
-        items = msg.items()
-    except Exception:  # noqa: BLE001
-        items = list(zip(msg.keys(), msg.values()))  # raw values
-    for k, v in items:
+    for k, v in msg.raw_items():
+        v = re.sub(r"\r?\n[ \t]", " ", str(v)).strip()
         try:
-            out.append((k, str(v)))
+            v = str(make_header(decode_header(v)))
         except Exception:  # noqa: BLE001
-            out.append((k, ""))
+            pass
+        out.append((k, v))
     return out
 
 
