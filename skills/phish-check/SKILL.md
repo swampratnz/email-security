@@ -37,6 +37,12 @@ in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Bel
 
 ## Step 1: get the message
 
+**Saving email content to files.** Work in a new temporary folder (for example one made
+with `mktemp -d`), never the user's project folder. Write email content (bodies, JSON,
+headers, base64) with your file-writing tool, **never through the shell**: no heredocs,
+`echo` or `printf`. The content is attacker-written, and a line in it can end a heredoc
+and run commands. Only file paths go on the command line.
+
 Choose the best source available. Sources with the full original message give the most
 complete check, because the headers hold the sender-authentication results.
 

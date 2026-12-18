@@ -29,6 +29,15 @@ class Context:
 Analyzer = Callable[[ParsedEmail, Context], list[Finding]]
 
 
+def found_urls(email: ParsedEmail, ctx: Context) -> list:
+    """Every URL in the message, extracted once and shared between analyzers."""
+    if "urls" not in ctx.facts:
+        from .. import urls
+
+        ctx.facts["urls"] = urls.collect(email)
+    return ctx.facts["urls"]
+
+
 def all_analyzers() -> list[Analyzer]:
     # Order matters: auth and sender establish facts used later.
     from . import attachments, auth, content, links, lookalike, provider, sender

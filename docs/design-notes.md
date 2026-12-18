@@ -1,4 +1,9 @@
-# Email phishing checker for Claude: research and plan
+# Design notes: research, decisions and history
+
+> Working notes from building phishcheck (December 2026): the research, the options
+> considered, measurements and decisions, in the order they happened. For what the tool
+> does and how to use it, see the [README](../README.md); for what comes next, see the
+> [roadmap](roadmap.md).
 
 Status: installable. Phases 1 and 2 built (analyzer for Gmail and Microsoft 365; Claude skill and plugin). See "Goal and release status". December 2026.
 

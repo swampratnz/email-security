@@ -18,7 +18,7 @@ from ..domains import (
 from ..models import Finding, Severity
 from ..parse import ParsedEmail
 from .. import urls
-from . import Context
+from . import Context, found_urls
 
 CAT = "links"
 _DANGEROUS_SCHEMES = ("javascript", "data", "vbscript", "file")
@@ -102,7 +102,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         hits[fid].append(evidence)
         severities[fid] = max(sev, severities.get(fid, Severity.INFO))
 
-    found = urls.collect(email)
+    found = found_urls(email, ctx)
     ctx.facts["link_count"] = len(found)
 
     for u in found:

@@ -88,14 +88,6 @@ class ParsedEmail:
         return self.html.visible_text if self.html_body else self.text_body
 
 
-def _header_str(msg: Message, name: str) -> str:
-    try:
-        value = msg.get(name)
-    except Exception:  # noqa: BLE001 - malformed header
-        return ""
-    return str(value) if value is not None else ""
-
-
 def _raw_header(msg: Message, name: str) -> str:
     """The header as written by the sender, unfolded, with encoded-words decoded.
 
@@ -231,7 +223,7 @@ def parse_message(raw: bytes | str, source: str | None = None) -> ParsedEmail:
 
     html_body = "\n".join(html_parts)
     raw_from = _raw_header(msg, "From")
-    return_path = parseaddr(_header_str(msg, "Return-Path"))[1]
+    return_path = parseaddr(_raw_header(msg, "Return-Path"))[1]
 
     headers = _all_headers(msg)
     text_body = "\n".join(text_parts)
@@ -244,9 +236,9 @@ def parse_message(raw: bytes | str, source: str | None = None) -> ParsedEmail:
         from_=_addresses(raw_from),
         reply_to=_addresses(_raw_header(msg, "Reply-To")),
         return_path=return_path,
-        subject=_header_str(msg, "Subject"),
-        date=_header_str(msg, "Date"),
-        message_id=_header_str(msg, "Message-ID"),
+        subject=_raw_header(msg, "Subject"),
+        date=_raw_header(msg, "Date"),
+        message_id=_raw_header(msg, "Message-ID"),
         text_body=text_body,
         html_body=html_body,
         html=read_html(html_body) if html_body else HtmlView(),

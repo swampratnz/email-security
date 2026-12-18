@@ -21,7 +21,7 @@ from ..domains import (
 from ..models import Finding, Severity
 from ..parse import ParsedEmail
 from .. import urls
-from . import Context
+from . import Context, found_urls
 
 CAT = "lookalike"
 
@@ -149,7 +149,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     if email.sender and email.sender.domain:
         targets.append(("sender", email.sender.domain))
     targets += [("reply-to", rt.domain) for rt in email.reply_to if rt.domain]
-    for u in urls.collect(email):
+    for u in found_urls(email, ctx):
         for hop in u.hops:
             h = urls.host_of(hop)
             if h:

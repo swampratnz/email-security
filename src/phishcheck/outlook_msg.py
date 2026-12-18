@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from email import policy
 from email.message import EmailMessage
 
+from .connectors import strip_content_headers
+
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
 _ENDOFCHAIN = 0xFFFFFFFE
 _FREESECT = 0xFFFFFFFF
@@ -167,25 +169,6 @@ def _decode_html(data) -> str:
     return data.decode("utf-8", "replace")
 
 
-_CONTENT_HEADERS = re.compile(r"^(content-type|content-transfer-encoding|mime-version|content-disposition)\s*:", re.I)
-
-
-def _strip_content_headers(headers: str) -> str:
-    """Remove MIME structure headers (and their folded continuation lines)."""
-    out, skipping = [], False
-    for line in headers.replace("\r\n", "\n").split("\n"):
-        if not line.strip():
-            continue
-        if line[:1] in (" ", "\t"):
-            if not skipping:
-                out.append(line)
-            continue
-        skipping = bool(_CONTENT_HEADERS.match(line))
-        if not skipping:
-            out.append(line)
-    return "\n".join(out)
-
-
 @dataclass
 class MsgConversion:
     mime: bytes
@@ -235,7 +218,7 @@ def _convert(cf: CompoundFile, storage: _Entry, depth: int) -> MsgConversion:
     b_head, _, b_rest = body_bytes.partition(b"\n\n")
 
     if headers:
-        top = _strip_content_headers(headers)
+        top = strip_content_headers(headers)
     else:
         lines = []
         sender_name = _prop(cf, storage, "0C1A") or ""

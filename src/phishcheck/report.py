@@ -68,7 +68,7 @@ _SOURCE_NOTES = {
 }
 
 
-def _limitations(email: ParsedEmail, ctx: Context) -> list[str]:
+def _limitations(email: ParsedEmail, ctx: Context, findings: list[Finding]) -> list[str]:
     out = []
     if email.source in _SOURCE_NOTES:
         out.append(_SOURCE_NOTES[email.source])
@@ -76,7 +76,7 @@ def _limitations(email: ParsedEmail, ctx: Context) -> list[str]:
     if any(a.placeholder for a in email.attachments):
         out.append("Some attachments were checked by name and type only; their contents were not downloaded.")
     provider = ctx.facts.get("provider")
-    if provider and not any(f.category == "provider" and f.severity > Severity.INFO for f in ctx.facts.get("_findings", [])):
+    if provider and not any(f.category == "provider" and f.severity > Severity.INFO for f in findings):
         out.append(
             f"{provider['name']}'s filter did not flag this message. That is not evidence it is "
             "safe: everything in your inbox got past that filter."
@@ -116,7 +116,6 @@ class Report:
 
     def __post_init__(self) -> None:
         self.findings = sorted(self.findings, key=lambda f: (-f.severity, f.category, f.id))
-        self.ctx.facts["_findings"] = self.findings
         self.level, self.score = verdict(self.findings)
 
     def to_dict(self) -> dict[str, Any]:
@@ -145,7 +144,7 @@ class Report:
             "authentication": self.ctx.facts.get("auth_summary"),
             "provider_verdict": self.ctx.facts.get("provider"),
             "findings": [f.to_dict() for f in self.findings],
-            "limitations": _limitations(e, self.ctx),
+            "limitations": _limitations(e, self.ctx, self.findings),
         }
         if self.excerpt_chars:
             out["body_excerpt"] = {"note": _UNTRUSTED_NOTE, "text": _clean_excerpt(e.visible_text, self.excerpt_chars)}
