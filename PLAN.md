@@ -158,16 +158,68 @@ that header authentication couldn't be checked.
 
 Phase 1 is the bulk of the value and needs no Google setup, so it can start immediately.
 
-## 6. Decisions needed from you
+## 6. Decided: public product. What that changes
 
-1. **Who is it for?** Just you (and people willing to create their own OAuth client), or a
-   product others install with one click? The second means hosting, Google verification
-   and CASA; I'd recommend not starting there.
-2. **Where will you use it?** Claude Code / Claude Desktop (local MCP works) or claude.ai on
-   the web (needs a remote server, see 1).
-3. **Language:** Python is my recommendation (best email/MIME and security libraries).
-4. **Third-party lookups:** OK to use free keyed services (abuse.ch, Safe Browsing)? Any you
-   don't want your URLs going to?
+The audience is public. Asking every user to create a Google Cloud OAuth client and
+re-consent every 7 days is fine for developers and a non-starter for everyone else. So the
+question becomes: **who holds the Gmail permission, and what does Google require of them?**
+
+### 6.1 Routes to a public product
+
+| Route | Who talks to Gmail | Google approval | Gets auth headers? | Verdict |
+|---|---|---|---|---|
+| **A. Skill on Claude's own Gmail connector** | Anthropic's connector, already approved by Google | **None for us** | Only if the user provides them: uploads the `.eml` or pastes Gmail's "Show original" | **Ship first.** Zero approval cost, installs from a marketplace |
+| B. Local MCP server, our verified OAuth client, `gmail.readonly` | Our app, on the user's machine | Restricted-scope verification. CASA is *probably* required too, since content goes on to Claude; Google's own forum hasn't answered this clearly | Yes, automatically | Phase 2, only if A shows demand |
+| C. Hosted remote MCP (works in claude.ai web) | Our server | Restricted verification **plus** annual CASA (unambiguous: we store or transmit data). Vendor-quoted at $15k–$75k/yr, which is marketing; real lab quotes likely lower but still thousands. Plus a privacy policy, security operations and breach liability for a server full of people's email | Yes | Not for a first release. You'd be building the kind of honeypot the breaches you mentioned come from |
+| D. Gmail Workspace add-on (sidebar "Check this email" button) | Google Apps Script, scope `gmail.addons.current.message.readonly` | **Sensitive**, not restricted: verification but **no CASA** | Yes (raw message of the open email) | Strong option for non-technical users, but it isn't a Claude plugin. It would call the Claude API itself. Keep as a later parallel product |
+
+Route D is the smart loophole: the per-message add-on scope only gives access to the email
+the user has open, which is all a phishing checker needs, and Google treats it as
+sensitive rather than restricted. If the product ever stops being "a Claude plugin" and
+becomes "a phishing checker that uses Claude", D beats B and C.
+
+### 6.2 Other public-product implications
+
+- **Commercial terms.** Safe Browsing and VirusTotal's public API are non-commercial only.
+  A free, open-source plugin is arguably fine; **if it is ever paid**, Safe Browsing must
+  be replaced with Web Risk (paid) and VirusTotal dropped or licensed. Decide early.
+- **Where the code runs.** In Route A, the analyzer ships as Python scripts inside the
+  skill. On claude.ai those run in Claude's sandbox, which **may have no or limited
+  network access**, so reputation, RDAP and breach lookups may not work there. The offline
+  analyzers (headers, links, lookalikes, hidden text, attachments) still run. Design for
+  offline-first, with network checks as a bonus where available.
+- **Google's user-data policy** (applies from Route B on): no using Gmail data to train
+  general AI models, no selling or advertising, and the privacy policy must say so. We
+  were never going to do those things, but it has to be written down.
+- **Liability and wording.** A public tool that says "looks fine" about an email that then
+  empties someone's bank account is a reputational and possibly legal problem. The
+  "never say safe" rule becomes a hard requirement, with a standard disclaimer. Get the
+  wording right before launch.
+- **Lookalike detection needs a brand list.** For one user it could learn from their
+  contacts; publicly it also needs a maintained list of commonly impersonated brands and
+  their real domains (banks, couriers, tax offices, Microsoft, PayPal and so on, including
+  NZ ones).
+- **Evaluation matters more.** Publish the false-positive and false-negative rates on a
+  test corpus, including the prompt-injection red-team set. That is the honest version of
+  "it works".
+
+### 6.3 Revised phases for a public release
+
+| Phase | Deliverable |
+|---|---|
+| 1. Analyzer core (unchanged) | Offline Python library + CLI on `.eml` files, tested on a labelled corpus |
+| 2. Skill + plugin (Route A) | `SKILL.md` that uses the Claude Gmail connector for body, links and sender history, and runs the analyzer when the user supplies the `.eml` or "Show original" text. Marketplace in this repo |
+| 3. Injection red-team + public eval | Published accuracy numbers and disclaimer wording |
+| 4. Public launch of A | Submit to the Anthropic community plugin directory; README for non-technical users |
+| 5. Decide B or D | Based on usage: B if users are Claude-first, D if they're Gmail-first |
+
+## 7. Decisions still needed
+
+1. **Free/open-source or paid?** This decides which threat-intel sources are allowed.
+2. **Claude-plugin-first (Route A, then B) or Gmail-add-on-first (Route D)?** I recommend A
+   first: cheapest, fastest, and it tests demand before any Google approval.
+3. **Language:** Python (recommended).
+4. **Licence** if open source: MIT or Apache-2.0.
 
 ## Sources
 
@@ -182,6 +234,8 @@ Phase 1 is the bulk of the value and needs no Google setup, so it can start imme
   <https://developers.google.com/safe-browsing/v4/usage-limits>
 - URLhaus API: <https://urlhaus.abuse.ch/api/>; PhishTank: <https://phishtank.com/api_info.php>
 - HIBP pricing: <https://haveibeenpwned.com/Subscription>, <https://haveibeenpwned.com/API/v3>
+- Gmail add-on scopes: <https://developers.google.com/gmail/add-ons/concepts/scopes>; CASA: <https://support.google.com/cloud/answer/13465431>, <https://www.stingrai.io/blog/google-casa-assessment-2026>
+- Workspace user data policy: <https://developers.google.com/workspace/gmail/api/policy>, <https://workspace.google.com/blog/ai-and-machine-learning/api-policy-protections>
 - LLM phishing detection and prompt injection: <https://arxiv.org/abs/2512.10104>,
   <https://arxiv.org/html/2602.05484>, <https://arxiv.org/pdf/2603.25056>,
   <https://spectrum.ieee.org/ai-agent-phishing>
