@@ -149,7 +149,7 @@ def _check(att: Attachment) -> list[tuple[str, Severity, str, str]]:
 
     if magic == "zip" and ext not in ("docx", "xlsx", "pptx", "odt", "ods", "odp", "jar", "apk", "epub"):
         out += _check_archive(att, name)
-    elif ext in ARCHIVE and magic != "zip":
+    elif ext in ARCHIVE and magic != "zip" and not att.placeholder:
         out.append((
             "attachments.archive", Severity.LOW,
             "An attachment is a compressed archive",
@@ -189,13 +189,16 @@ def _check_archive(att: Attachment, name: str) -> list[tuple[str, Severity, str,
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     findings = []
     ctx.facts["attachments"] = [
-        {"filename": a.filename, "content_type": a.content_type, "size": a.size, "sha256": a.sha256}
+        {"filename": a.filename, "content_type": a.content_type,
+         "size": None if a.placeholder else a.size, "sha256": None if a.placeholder else a.sha256,
+         "contents_checked": not a.placeholder}
         for a in email.attachments
     ]
     for att in email.attachments:
         for fid, sev, title, detail in _check(att):
             findings.append(
                 Finding(fid, CAT, sev, title, detail,
-                        {"filename": att.filename, "content_type": att.content_type, "sha256": att.sha256, "size": att.size})
+                        {"filename": att.filename, "content_type": att.content_type,
+                         "sha256": None if att.placeholder else att.sha256, "size": None if att.placeholder else att.size})
             )
     return findings

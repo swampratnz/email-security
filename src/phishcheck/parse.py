@@ -42,6 +42,8 @@ class Attachment:
     filename: str
     content_type: str
     payload: bytes = field(repr=False)
+    # Known only by name (e.g. from a mail connector); contents were not available.
+    placeholder: bool = False
 
     @property
     def size(self) -> int:
@@ -67,7 +69,8 @@ class ParsedEmail:
     attachments: list[Attachment]
     raw_from: str = ""
     recipients: list[Address] = field(default_factory=list)
-    # "eml", "headers_only", "outlook_msg", "outlook_msg_no_headers", "outlook_msg_unreadable"
+    # "eml", "headers_only", "outlook_msg", "outlook_msg_no_headers", "outlook_msg_unreadable",
+    # or set by the caller: "connector", "connector_with_headers", "triage"
     source: str = "eml"
     notes: list[str] = field(default_factory=list)
 
@@ -180,10 +183,12 @@ def strip_show_original_preamble(raw: bytes) -> bytes:
     return raw[m.start():] if m else raw
 
 
-def parse_message(raw: bytes | str) -> ParsedEmail:
+def parse_message(raw: bytes | str, source: str | None = None) -> ParsedEmail:
+    """Parse a message. ``source`` overrides the detected input kind (see ParsedEmail.source);
+    it is passed in by the caller, never read from the message, so a sender can't set it."""
     if isinstance(raw, str):
         raw = raw.encode("utf-8", errors="surrogateescape")
-    source, notes = "eml", []
+    source_override, source, notes = source, "eml", []
     if is_msg(raw):
         try:
             conv = msg_to_mime(raw)
@@ -219,7 +224,8 @@ def parse_message(raw: bytes | str) -> ParsedEmail:
             except Exception:  # noqa: BLE001
                 pass
             if filename or payload:
-                attachments.append(Attachment(filename=filename, content_type=ctype, payload=payload))
+                placeholder = not payload and part.get("X-Phishcheck-Placeholder") is not None
+                attachments.append(Attachment(filename=filename, content_type=ctype, payload=payload, placeholder=placeholder))
             continue
         (html_parts if ctype == "text/html" else text_parts).append(_decode_part(part))
 
@@ -247,6 +253,6 @@ def parse_message(raw: bytes | str) -> ParsedEmail:
         attachments=attachments,
         raw_from=raw_from,
         recipients=_addresses(_raw_header(msg, "Delivered-To")) or _addresses(_raw_header(msg, "To")),
-        source=source,
+        source=source if not source_override else source_override,
         notes=notes,
     )

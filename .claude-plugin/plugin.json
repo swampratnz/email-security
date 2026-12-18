@@ -1,0 +1,11 @@
+{
+  "name": "phishcheck",
+  "displayName": "Phish check",
+  "version": "0.2.0",
+  "description": "Check whether an email is phishing, with evidence: sender authentication, look-alike domains, deceptive links, risky attachments, hidden AI-targeted instructions and Microsoft 365 filter verdicts. Works with Gmail and Outlook.",
+  "author": { "name": "phishcheck contributors", "url": "https://github.com/swampratnz/email-security" },
+  "homepage": "https://github.com/swampratnz/email-security",
+  "repository": "https://github.com/swampratnz/email-security",
+  "license": "Apache-2.0",
+  "keywords": ["email", "phishing", "security", "gmail", "outlook", "microsoft-365"]
+}

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "phishcheck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Offline phishing analysis for email messages, built to give Claude evidence it cannot be talked out of."
 readme = "README.md"
 license = { text = "Apache-2.0" }

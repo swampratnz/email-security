@@ -59,6 +59,12 @@ _SOURCE_NOTES = {
     "and sent items), so sender details come from Outlook's own fields and authentication "
     "could not be checked.",
     "outlook_msg_unreadable": "The file looks like an Outlook .msg file but could not be read.",
+    "connector": "Read through Claude's mail connector, which does not provide the message "
+    "headers: Reply-To, sender authentication and the mail provider's own verdict were not "
+    "available.",
+    "connector_with_headers": "Body read through Claude's mail connector; headers supplied separately.",
+    "triage": "Quick check from the sender, subject and preview text only. Links, attachments "
+    "and authentication were not checked.",
 }
 
 
@@ -67,6 +73,8 @@ def _limitations(email: ParsedEmail, ctx: Context) -> list[str]:
     if email.source in _SOURCE_NOTES:
         out.append(_SOURCE_NOTES[email.source])
     out += email.notes
+    if any(a.placeholder for a in email.attachments):
+        out.append("Some attachments were checked by name and type only; their contents were not downloaded.")
     provider = ctx.facts.get("provider")
     if provider and not any(f.category == "provider" and f.severity > Severity.INFO for f in ctx.facts.get("_findings", [])):
         out.append(

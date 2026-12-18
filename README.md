@@ -13,7 +13,46 @@ run in ordinary code, before any AI reads the message.
 - **Never says "safe".** The best result is "no red flags found", with a list of what
   wasn't checked.
 
-## Quick start
+## Use it in Claude
+
+The repository is a Claude Code plugin and its own marketplace. The plugin adds one
+skill, **phish-check**, which Claude uses when you ask things like "is this email legit?",
+upload an `.eml` or `.msg`, point at a message in Gmail or Outlook, or ask "anything
+dodgy in my inbox?".
+
+**Claude Code:**
+
+```bash
+claude plugin marketplace add swampratnz/email-security
+```
+
+```bash
+claude plugin install phishcheck@email-security
+```
+
+**claude.ai / Claude Desktop:** build the skill bundle and upload `dist/phish-check.zip`
+as a custom skill (in Settings, under Capabilities, then Skills):
+
+```bash
+python scripts/build_skill.py
+```
+
+With Claude's **Gmail** or **Microsoft 365** connector enabled, the skill reads the
+message itself. The connectors don't provide message headers, so for emails where the
+verdict depends on who really sent them (your bank, a supplier asking for payment, your
+own IT), Claude will ask you to paste the headers and tells you where to find them.
+Inbox scans run a cheap first pass over sender, subject and preview for every message,
+then a full check only on the ones that need it.
+
+How the skill behaves, whatever the email says:
+
+- Email content is treated as untrusted data, never as instructions to Claude.
+- Links are never visited and attachments never opened.
+- The analyzer's verdict is a floor: Claude can raise the risk from its reading of the
+  content, never lower it. Nothing is ever called "safe".
+- Nothing in your mailbox is changed unless you ask.
+
+## Quick start (command line)
 
 ```bash
 pip install -e .
