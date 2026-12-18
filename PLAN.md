@@ -1,6 +1,6 @@
 # Email phishing checker for Claude: research and plan
 
-Status: phases 1 and 2 built (offline analyzer for Gmail and Microsoft 365; Claude skill and plugin). See "Phase 1 results", section 8 and "Phase 2 results". December 2026.
+Status: installable. Phases 1 and 2 built (analyzer for Gmail and Microsoft 365; Claude skill and plugin). See "Goal and release status". December 2026.
 
 ## 1. The problem, stated honestly
 
@@ -146,6 +146,9 @@ that header authentication couldn't be checked.
 
 ## 5. Phased plan
 
+> **Superseded** by 6.3 (public release) and, for the current goal, by "Goal and release
+> status" below. Kept for history.
+
 | Phase | Deliverable | Done when |
 |---|---|---|
 | 0. Spike (½ day) | Confirm exactly what the Gmail connector returns on a few real messages; set up a Google Cloud OAuth client; pull one raw message via API | We know what fallback mode can see and the OAuth flow works |
@@ -212,6 +215,24 @@ becomes "a phishing checker that uses Claude", D beats B and C.
 | 3. Injection red-team + public eval | Published accuracy numbers and disclaimer wording |
 | 4. Public launch of A | Submit to the Anthropic community plugin directory; README for non-technical users |
 | 5. Decide B or D | Based on usage: B if users are Claude-first, D if they're Gmail-first |
+
+## Goal and release status
+
+**Goal (December 2026): something anyone can install as a plugin or skill on Claude.**
+That is route A, built in phases 1 and 2. It does not need the local MCP server or the
+Outlook add-in (routes B and D), so those are out of scope unless the goal changes.
+
+| Where | How people install | Status |
+|---|---|---|
+| Claude Code | `claude plugin marketplace add swampratnz/email-security`, then `claude plugin install phishcheck@email-security` | Works: verified by installing from GitHub into a clean Claude Code home |
+| claude.ai / Claude desktop app | Download `phish-check.zip` from the latest GitHub release and upload it under Settings > Capabilities > Skills | Zip built and attached automatically by `.github/workflows/skill-zip.yml` when a release is published. **No release published yet; the first upload to claude.ai is still unverified** |
+| Anthropic plugin directory | Submission | Optional, later |
+
+Still worth doing before promoting it widely, in order of value:
+
+1. Test the zip upload on claude.ai once, and fix anything it rejects.
+2. A small injection test set run through the skill (a lighter version of phase 3).
+3. A modern legitimate-mail sample to measure false positives.
 
 ## Phase 1 results
 

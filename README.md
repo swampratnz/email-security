@@ -13,14 +13,22 @@ run in ordinary code, before any AI reads the message.
 - **Never says "safe".** The best result is "no red flags found", with a list of what
   wasn't checked.
 
-## Use it in Claude
+## Install
 
-The repository is a Claude Code plugin and its own marketplace. The plugin adds one
-skill, **phish-check**, which Claude uses when you ask things like "is this email legit?",
-upload an `.eml` or `.msg`, point at a message in Gmail or Outlook, or ask "anything
-dodgy in my inbox?".
+Ask Claude "is this email a scam?" and it checks the email with evidence, not guesswork.
+Free and open source.
 
-**Claude Code:**
+**Claude.ai or the Claude desktop app**
+
+1. Download **phish-check.zip** from the
+   [latest release](https://github.com/swampratnz/email-security/releases/latest).
+2. In Claude, open **Settings > Capabilities**, make sure code execution is on, and under
+   **Skills** choose **Upload skill** and pick the zip.
+3. Ask: "Is this email legit?" and paste or attach the email. With the Gmail or Microsoft
+   365 connector turned on, you can just say which email, or ask "anything dodgy in my
+   inbox?"
+
+**Claude Code** (two commands):
 
 ```bash
 claude plugin marketplace add swampratnz/email-security
@@ -30,19 +38,12 @@ claude plugin marketplace add swampratnz/email-security
 claude plugin install phishcheck@email-security
 ```
 
-**claude.ai / Claude Desktop:** build the skill bundle and upload `dist/phish-check.zip`
-as a custom skill (in Settings, under Capabilities, then Skills):
-
-```bash
-python scripts/build_skill.py
-```
-
-With Claude's **Gmail** or **Microsoft 365** connector enabled, the skill reads the
-message itself. The connectors don't provide message headers, so for emails where the
-verdict depends on who really sent them (your bank, a supplier asking for payment, your
-own IT), Claude will ask you to paste the headers and tells you where to find them.
-Inbox scans run a cheap first pass over sender, subject and preview for every message,
-then a full check only on the ones that need it.
+**How Claude gets the email.** Attach it (`.eml` from Gmail's **Download message**, `.msg`
+from Outlook's **Save as**), paste it, or let Claude read it through the Gmail or
+Microsoft 365 connector. Connectors don't give Claude every header, so for an email where
+the answer depends on who really sent it (your bank, a supplier asking for payment, your
+own IT), Claude may ask you to paste the headers and will tell you where to find them.
+Inbox scans do a quick pass over every message, then a full check only where needed.
 
 How the skill behaves, whatever the email says:
 

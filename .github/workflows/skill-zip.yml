@@ -1,0 +1,38 @@
+name: skill zip
+
+# Builds dist/phish-check.zip (the skill with the analyzer bundled) for uploading to
+# claude.ai. Every push keeps a downloadable build artifact; publishing a GitHub release
+# attaches the zip to the release, which is the link to give people.
+
+on:
+  push:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the skill zip
+        run: python scripts/build_skill.py
+      - name: Check the zip runs on its own
+        run: |
+          mkdir /tmp/skilltest && cd /tmp/skilltest
+          python -m zipfile -e "$GITHUB_WORKSPACE/dist/phish-check.zip" .
+          python -I phish-check/scripts/check_email.py "$GITHUB_WORKSPACE/tests/fixtures/phish_paypal_homoglyph.eml" | grep -q "HIGH RISK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phish-check-skill
+          path: dist/phish-check.zip
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/phish-check.zip --clobber
