@@ -179,7 +179,7 @@ def _attachment_meta(message: dict) -> list[tuple[str, str]]:
 def compose(
     message: dict,
     headers: str | None = None,
-    attachment_files: list[Path] | None = None,
+    attachment_files: list[Path | tuple[Path, str]] | None = None,
 ) -> bytes:
     """Build an RFC 5322 message from connector JSON (and optional headers / files)."""
     raw = _raw_message(message)
@@ -198,12 +198,17 @@ def compose(
     else:
         body.set_content(text or "")
 
-    downloaded = {p.name.lower(): p for p in (attachment_files or [])}
+    # Downloaded files are matched to the message's attachments by name. Each item is a
+    # path (named as the attachment) or a (path, attachment name) pair.
+    downloaded: dict[str, tuple[Path, str]] = {}
+    for item in attachment_files or []:
+        path, name = item if isinstance(item, tuple) else (item, item.name)
+        downloaded[name.lower()] = (Path(path), name)
     for name, ctype in _attachment_meta(message):
-        path = downloaded.pop(name.lower(), None)
-        _add_attachment(body, name, ctype, path)
-    for path in downloaded.values():
-        _add_attachment(body, path.name, "", path)
+        match = downloaded.pop(name.lower(), None)
+        _add_attachment(body, name, ctype, match[0] if match else None)
+    for path, name in downloaded.values():
+        _add_attachment(body, name, "", path)
 
     b_head, _, b_rest = body.as_bytes().partition(b"\n\n")
 
@@ -277,15 +282,24 @@ def triage_items(data: Any) -> list[dict]:
     return items
 
 
+def _one_line(text: str) -> str:
+    """Make text safe as a header value: every kind of line break or control character
+    (including \\v, \\f, \\x1c-\\x1e, \\x85, \\u2028, \\u2029) becomes a space."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", text)
+
+
 def triage_message(item: dict) -> bytes:
     msg = EmailMessage(policy=policy.default)
-    try:
-        if item["from"] or item["from_name"]:
-            msg["From"] = formataddr((item["from_name"], item["from"])) if item["from"] else item["from_name"]
-        if item["to"]:
-            msg["To"] = _fmt(item["to"])
-        msg["Subject"] = re.sub(r"[\r\n]+", " ", item["subject"])
-    except (ValueError, TypeError, IndexError):
-        pass
+    for header, value in (
+        ("From", formataddr((_one_line(item["from_name"]), _one_line(item["from"]))) if item["from"] else _one_line(item["from_name"])),
+        ("To", _one_line(_fmt(item["to"]))),
+        ("Subject", _one_line(item["subject"])),
+    ):
+        if value:
+            try:
+                msg[header] = value
+            except (ValueError, TypeError, IndexError):
+                # Keep the value for analysis even if the email library rejects it.
+                msg[header] = value.encode("ascii", "backslashreplace").decode("ascii")
     msg.set_content(item["preview"] or "")
     return msg.as_bytes()

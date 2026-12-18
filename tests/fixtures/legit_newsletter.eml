@@ -1,5 +1,8 @@
 Delivered-To: reader@example.org
 Received: by 2002:a05:6000:1:b0:1 with SMTP id x; Mon, 14 Dec 2026 18:02:11 -0800 (PST)
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
 Authentication-Results: mx.google.com;
        dkim=pass header.i=@mailer.netflix.com header.s=s1 header.b=AbCdEf12;
        spf=pass (google.com: domain of bounces@mailer.netflix.com designates 192.0.2.10 as permitted sender) smtp.mailfrom=bounces@mailer.netflix.com;

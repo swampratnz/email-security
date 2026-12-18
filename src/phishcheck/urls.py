@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from .domains import host_matches, normalise_host
+from .domains import host_matches, is_link_wrapper, normalise_host
 from .parse import ParsedEmail
 
 _TEXT_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'()\[\]{}]+", re.I)
@@ -40,11 +40,24 @@ class FoundUrl:
         return self.hops[-1] if self.hops else self.url
 
 
-def split_url(url: str):
-    """urlsplit that tolerates scheme-less 'www.' URLs and never raises."""
-    url = url.strip()
+def normalise_url(url: str) -> str:
+    """Read a URL the way a browser does.
+
+    Browsers drop tabs and newlines anywhere in a URL and treat '\\' as '/' in web
+    addresses; Python's urlsplit does neither, so without this an attacker could show the
+    analyzer one host and send the browser to another.
+    """
+    url = re.sub(r"[\t\r\n]", "", url.strip())
     if url.lower().startswith("www."):
         url = "http://" + url
+    if re.match(r"^(https?:|//)", url, re.I):
+        url = url.replace("\\", "/")
+    return url
+
+
+def split_url(url: str):
+    """urlsplit on the browser's reading of the URL; never raises."""
+    url = normalise_url(url)
     try:
         return urlsplit(url)
     except ValueError:
@@ -90,14 +103,30 @@ def looks_like_url_text(text: str) -> bool:
     return bool(text) and " " not in text and bool(_DOMAIN_IN_TEXT.match(text))
 
 
-def collect(email: ParsedEmail) -> list[FoundUrl]:
+# Most URLs examined per message. Real mail has dozens; this bounds the work an attacker
+# can force, and exceeding it is itself reported.
+MAX_URLS = 500
+
+
+def is_known_redirector(host: str) -> bool:
+    """Link wrappers and redirectors whose destination we can (try to) unwrap."""
+    return is_link_wrapper(host) or any(host_matches(host, w) for w, _ in _UNWRAP_PARAMS)
+
+
+def collect(email: ParsedEmail) -> tuple[list[FoundUrl], bool]:
+    """Every URL in the message (up to MAX_URLS), and whether there were more."""
     found: list[FoundUrl] = []
     seen: set[tuple[str, str]] = set()
+    truncated = False
 
     def add(url: str, source: str, text: str = "") -> None:
+        nonlocal truncated
         url = url.strip()
         key = (url, text)
         if not url or key in seen:
+            return
+        if len(found) >= MAX_URLS:
+            truncated = True
             return
         seen.add(key)
         found.append(FoundUrl(url=url, source=source, text=text, hops=unwrap(url)))
@@ -110,4 +139,4 @@ def collect(email: ParsedEmail) -> list[FoundUrl]:
     for body in (email.text_body, email.html.visible_text, email.html.hidden_text):
         for m in _TEXT_URL.finditer(body or ""):
             add(m.group(0).rstrip(_TRAILING_PUNCT), "text")
-    return found
+    return found, truncated

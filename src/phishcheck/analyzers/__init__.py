@@ -34,7 +34,7 @@ def found_urls(email: ParsedEmail, ctx: Context) -> list:
     if "urls" not in ctx.facts:
         from .. import urls
 
-        ctx.facts["urls"] = urls.collect(email)
+        ctx.facts["urls"], ctx.facts["urls_truncated"] = urls.collect(email)
     return ctx.facts["urls"]
 
 

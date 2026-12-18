@@ -82,6 +82,10 @@ preview, then a full check of the ones that need it.
   ask.
 - **Offline.** The analyzer sends nothing anywhere. Checking an email does mean Claude
   reads its content.
+- **Built to withstand hostile input.** An independent security review (December 2026)
+  found ways to slip phishing past the checks, hang the analyzer and spoof its output;
+  all are fixed and kept fixed by tests in `tests/test_security.py`. Anything the
+  analyzer can't fully read is rated suspicious, never "no red flags".
 
 ## What it checks
 
@@ -101,7 +105,7 @@ Measured with `scripts/evaluate.py` on public corpora (not included in the repos
 
 | Corpus | Messages | Flagged |
 |---|---|---|
-| SpamAssassin `easy_ham`, legitimate mail from 2002 | 2,500 | 3 (0.1%) |
+| SpamAssassin `easy_ham`, legitimate mail from 2002 | 2,500 | 4 (0.2%) |
 | Nazario phishing corpus, 2023 and 2024 | 822 | 601 (73%), 23% as high risk |
 
 These numbers come with caveats:

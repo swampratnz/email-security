@@ -14,6 +14,8 @@ from html.parser import HTMLParser
 _VOID = frozenset(
     "area base br col embed hr img input link meta param source track wbr".split()
 )
+# Deeper nesting than this isn't tracked (children inherit the deepest tracked state).
+_MAX_DEPTH = 1000
 _SKIP_CONTENT = frozenset({"script", "style", "head", "title", "template", "noscript"})
 _BLOCK = frozenset(
     "p div br tr li h1 h2 h3 h4 h5 h6 table section article header footer blockquote td".split()
@@ -88,6 +90,7 @@ class _Reader(HTMLParser):
         super().__init__(convert_charrefs=True)
         # Stack of (tag, hidden, skip) for open elements.
         self.stack: list[tuple[str, bool, bool]] = []
+        self.open_count: dict[str, int] = {}
         self.visible: list[str] = []
         self.hidden: list[str] = []
         self.links: list[Link] = []
@@ -125,22 +128,32 @@ class _Reader(HTMLParser):
 
         if tag in _BLOCK and not skip:
             (self.hidden if hidden else self.visible).append("\n")
-        if tag not in _VOID:
+        if tag not in _VOID and len(self.stack) < _MAX_DEPTH:
             self.stack.append((tag, hidden, skip))
+            self.open_count[tag] = self.open_count.get(tag, 0) + 1
+
+    def _pop(self) -> None:
+        tag = self.stack.pop()[0]
+        self.open_count[tag] -= 1
 
     def handle_startendtag(self, tag: str, attrs_list: list[tuple[str, str | None]]) -> None:
+        depth = len(self.stack)
         self.handle_starttag(tag, attrs_list)
-        if tag not in _VOID and self.stack and self.stack[-1][0] == tag:
-            self.stack.pop()
+        if len(self.stack) > depth:
+            self._pop()
 
     def handle_endtag(self, tag: str) -> None:
         if tag == "a":
             self._link = None
-        # Pop to the matching open tag; ignore stray end tags.
-        for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i][0] == tag:
-                del self.stack[i:]
+        # Ignore stray end tags in O(1); otherwise pop to the matching open tag. Each
+        # element is pushed and popped once, so the whole document stays linear.
+        if not self.open_count.get(tag):
+            return
+        while self.stack:
+            if self.stack[-1][0] == tag:
+                self._pop()
                 break
+            self._pop()
 
     def handle_data(self, data: str) -> None:
         if self._skip:

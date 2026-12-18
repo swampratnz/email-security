@@ -1,3 +1,6 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
 Authentication-Results: mx.google.com;
        dkim=none;
        spf=pass (google.com: domain of noreply@paypa1-secure.com designates 203.0.113.5 as permitted sender) smtp.mailfrom=noreply@paypa1-secure.com;

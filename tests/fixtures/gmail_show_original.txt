@@ -10,6 +10,9 @@ DMARC:	'PASS' Learn more
 Download Original	Copy to clipboard	
 Delivered-To: reader@example.org
 Received: by 2002:a05:6000:1 with SMTP id y; Tue, 15 Dec 2026 09:12:01 +1300
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
 Authentication-Results: mx.google.com;
        dkim=pass header.i=@gmail.com header.s=20230601;
        spf=pass smtp.mailfrom=sam.friend@gmail.com;

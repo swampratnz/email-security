@@ -52,8 +52,10 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     display_name = email.sender.display_name if email.sender else ""
 
     # Instructions aimed at an AI reading the email.
+    filenames = " | ".join(a.filename for a in email.attachments if a.filename)
     for where, text, sev in (("hidden", hidden, Severity.CRITICAL), ("visible", visible, Severity.HIGH),
-                             ("subject", email.subject, Severity.HIGH)):
+                             ("subject", email.subject, Severity.HIGH), ("sender", display_name, Severity.HIGH),
+                             ("attachment", filenames, Severity.HIGH)):
         m = _INJECTION.search(text)
         if m:
             findings.append(
@@ -67,6 +69,20 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                     {"where": where, "excerpt": text[max(0, m.start() - 40): m.end() + 40]},
                 )
             )
+
+    # A message we couldn't read must not come out as "no red flags found": that would
+    # make breaking the parser an easy way past every other check.
+    if email.too_complex or email.source == "outlook_msg_unreadable":
+        findings.append(
+            Finding(
+                "content.too_complex" if email.too_complex else "content.unreadable", CAT, Severity.HIGH,
+                "The message couldn't be fully read, so treat it with caution",
+                "Its structure is nested far more deeply than any normal email, which is a way to "
+                "slip past scanners." if email.too_complex else
+                "The file looks like an Outlook message but is damaged or deliberately malformed. "
+                "If it came to you as an email, don't trust it.",
+            )
+        )
 
     # Hidden text: small amounts are normal (newsletter preheaders); large blocks are not.
     # Count only real characters: marketing mail pads preheaders with hundreds of spaces

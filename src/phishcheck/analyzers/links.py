@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 
 from ..domains import (
@@ -66,6 +67,16 @@ _TEXT = {
         "take down. They have almost no legitimate use in email and are a favourite for fake "
         "login pages.",
     ),
+    "links.obfuscated_host": (
+        "A link's web address is written in a disguised form",
+        "The address contains characters (such as percent-encoding) that browsers rewrite "
+        "into a different site name. Legitimate links don't do this.",
+    ),
+    "links.too_many": (
+        "The email contains an unusually large number of links",
+        "Only the first links were checked. Huge numbers of links are used to hide bad ones "
+        "among good ones and to slow down scanners.",
+    ),
     "links.redirect": (
         "A link passes through a redirect to another website",
         "The link goes through one site and on to another. Attackers use redirects on "
@@ -104,6 +115,8 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
 
     found = found_urls(email, ctx)
     ctx.facts["link_count"] = len(found)
+    if ctx.facts.get("urls_truncated"):
+        hit("links.too_many", Severity.LOW, checked=len(found))
 
     for u in found:
         parts = urls.split_url(u.url)
@@ -119,6 +132,8 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
             host = urls.host_of(hop)
             if not host:
                 continue
+            if not is_ip_literal(host) and re.search(r"[^a-z0-9.\-_\u00a1-\uffff]", host):
+                hit("links.obfuscated_host", Severity.HIGH, url=hop[:200], host=host)
             if "@" in hp.netloc:
                 hit("links.userinfo", Severity.HIGH, url=hop[:200], real_host=host)
             if is_ip_literal(host):
@@ -141,14 +156,17 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
 
         if u.source == "html" and urls.looks_like_url_text(u.text):
             shown = urls.host_of(u.text if "//" in u.text else "http://" + u.text.lstrip("/"))
-            final_host = urls.host_of(u.final)
-            if shown and final_host and registrable_domain(shown) != registrable_domain(final_host):
-                outer = urls.host_of(u.url)
-                if is_link_wrapper(final_host) or (is_link_wrapper(outer) and len(u.hops) == 1):
-                    hit("links.wrapped_mismatch", Severity.LOW, shows=shown, via=final_host)
+            outer = urls.host_of(u.url)
+            # The browser goes to the outer host. Only a known wrapper or redirector passes
+            # you on, so only then compare with where it leads: any other site can put a
+            # trusted-looking URL in its query string.
+            dest = urls.host_of(u.final) if urls.is_known_redirector(outer) else outer
+            if shown and dest and registrable_domain(shown) != registrable_domain(dest):
+                if is_link_wrapper(dest):
+                    hit("links.wrapped_mismatch", Severity.LOW, shows=shown, via=dest)
                 else:
                     brand = next((b.name for b in load_brands() if b.owns(shown)), None)
-                    hit("links.text_mismatch", Severity.HIGH, shows=shown, goes_to=final_host,
+                    hit("links.text_mismatch", Severity.HIGH, shows=shown, goes_to=dest,
                         **({"impersonates": brand} if brand else {}))
 
     for form in email.html.forms:

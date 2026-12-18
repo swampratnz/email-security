@@ -89,17 +89,50 @@ def parse_authentication_results(value: str) -> AuthResults | None:
     return AuthResults(authserv_id=authserv_id, results=results)
 
 
-def select_trusted(email: ParsedEmail, ctx: Context) -> AuthResults | None:
-    parsed = [p for p in (parse_authentication_results(v) for v in email.header_values("Authentication-Results")) if p]
-    if not parsed:
-        return None
+_RECEIVED_BY = re.compile(r"\bby\s+([A-Za-z0-9][A-Za-z0-9.\-]*)", re.I)
+# Microsoft 365 writes Authentication-Results without a server name; its own servers
+# appear in the Received headers above it under these domains.
+_MICROSOFT_RECEIVERS = ("outlook.com", "office365.com", "outlook.cn")
+
+
+def _vouched_for(email: ParsedEmail, index: int, ar: AuthResults) -> bool:
+    """Was this Authentication-Results header added by a server that handled the message?
+
+    Receiving servers add Received headers above the ones already there, so the real
+    results always sit below a Received header naming the server that wrote them. A
+    sender can write any header they like into their message, but it ends up below every
+    header the receiving servers add. Requiring a matching Received header above stops a
+    lone forged result from being believed when the real server added none.
+    """
+    by_hosts = set()
+    for k, v in email.headers[:index]:
+        if k.lower() == "received":
+            m = _RECEIVED_BY.search(v)
+            if m:
+                by_hosts.add(registrable_domain(m.group(1).rstrip(".")))
+    if ar.authserv_id:
+        return registrable_domain(ar.authserv_id) in by_hosts
+    return any(h in by_hosts for h in _MICROSOFT_RECEIVERS)
+
+
+def select_trusted(email: ParsedEmail, ctx: Context) -> tuple[AuthResults | None, bool]:
+    """The Authentication-Results to trust, and whether an untrusted one was present."""
+    candidates = [
+        (i, p) for i, (k, v) in enumerate(email.headers)
+        if k.lower() == "authentication-results" and (p := parse_authentication_results(v))
+    ]
+    if not candidates:
+        return None, False
     trusted = [t.lower() for t in ctx.options.trusted_authserv_ids]
     if trusted:
-        for p in parsed:
+        for _, p in candidates:
             if p.authserv_id in trusted:
-                return p
-        return None
-    return parsed[0]
+                return p, False
+        return None, True
+    index, top = candidates[0]  # the topmost: added last, by the final receiving server
+    if _vouched_for(email, index, top):
+        return top, False
+    return None, True
 
 
 _COMPAUTH_REASONS = {
@@ -126,12 +159,22 @@ def _domain_of(value: str) -> str:
 
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     findings: list[Finding] = []
-    ar = select_trusted(email, ctx)
+    ar, untrusted_present = select_trusted(email, ctx)
     from_domain = email.sender.domain if email.sender else ""
     ctx.facts["auth_checked"] = ar is not None
     ctx.facts["dmarc_pass"] = False
 
     if ar is None:
+        if untrusted_present:
+            findings.append(
+                Finding(
+                    "auth.untrusted_results", CAT, Severity.INFO,
+                    "The message carries authentication results that can't be confirmed",
+                    "An Authentication-Results header is present, but nothing shows it was added "
+                    "by a mail server that handled this message, so it was ignored: the sender "
+                    "could have written it. Normal for forwarded or copied messages.",
+                )
+            )
         findings.append(
             Finding(
                 "auth.missing", CAT, Severity.INFO,

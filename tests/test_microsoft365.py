@@ -133,7 +133,7 @@ def test_teams_display_name_from_outside_microsoft():
 # --- Outlook .msg files -------------------------------------------------------------------
 
 PHISH_HEADERS = (
-    "Received: from mail.example by mx.example; Thu, 17 Dec 2026 02:00:00 +0000\r\n"
+    "Received: from mail.example by AM0PR01MB1234.eurprd01.prod.outlook.com; Thu, 17 Dec 2026 02:00:00 +0000\r\n"
     "Authentication-Results: spf=pass smtp.mailfrom=paypa1-secure.com;dmarc=none action=none "
     "header.from=paypa1-secure.com;compauth=fail reason=001\r\n"
     "From: \"PayPal\" <noreply@paypa1-secure.com>\r\n"

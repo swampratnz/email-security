@@ -239,6 +239,41 @@ Still worth doing before promoting it widely, in order of value:
 2. A small injection test set run through the skill (a lighter version of phase 3).
 3. A modern legitimate-mail sample to measure false positives.
 
+## Security review (December 2026)
+
+An independent review treated every part of an email as attacker-controlled and found 16
+issues; 12 were reproduced. All are fixed, each with a regression test in
+`tests/test_security.py`:
+
+- **Evasion** (malicious mail rated "no red flags found"): encoded-word display names
+  that split into a fake sender; trusted-looking URLs in another site's query string
+  hiding a link mismatch; backslashes and tabs in URLs that browsers and Python read
+  differently; zip files with junk in front; triage subjects with unusual line breaks.
+  Fixed by parsing addresses before decoding them, comparing a link with the host the
+  browser actually opens, normalising URLs the browser's way, checking zip structure
+  rather than leading bytes, and cleaning all control characters from triage headers.
+- **Denial of service**: a 3.5 KB `.msg` that took 49 seconds (shared directory
+  subtrees), a 1 MB `.msg` that used 1.8 GB (many entries pointing at one stream),
+  quadratic HTML end-tag handling, regex backtracking on long address headers,
+  unbounded per-link work, and a crash on deeply nested MIME. Fixed by giving each `.msg`
+  entry one parent, capping total `.msg` reads at four times the file size, linear
+  end-tag handling, a regex-free address scan with a length cap, caching plus a 500-URL
+  cap, and catching deep recursion. Every reviewer sample now finishes in under 2.5 s.
+- **Output injection**: terminal escape sequences in subjects could fake a verdict.
+  Text output shows control, bidirectional and invisible characters as visible escapes;
+  JSON output is ASCII-escaped and labels sender-written fields as untrusted.
+- **Trust**: a forged `Authentication-Results` header was believed when the real server
+  added none. Results are now trusted only when a `Received` header above them names the
+  same server (or a Microsoft 365 server, for Microsoft's unnamed format).
+- **The skill**: Claude now writes email content with its file tool in a temporary
+  folder, never through shell heredocs, and passes attachment names in a file rather than
+  on the command line.
+- **Workflows**: actions pinned to commit hashes; write permission only for the release
+  job; the release tag passed through an environment variable.
+
+Design rule added: **fail closed.** A message that is too complex or damaged to read, or
+a check that crashes, makes the result suspicious, never "no red flags found".
+
 ## Phase 1 results
 
 The offline analyzer is in `src/phishcheck` (standard library only, 150+ tests, CI on

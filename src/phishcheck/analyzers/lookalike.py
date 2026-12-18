@@ -7,6 +7,7 @@ most one finding: the most serious that applies.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from ..domains import (
     edit_distance,
@@ -38,15 +39,13 @@ _SIMILAR_LETTERS = frozenset(
 )
 
 
-def _brand_labels() -> list[tuple[str, str]]:
+@lru_cache(maxsize=1)
+def _brand_labels() -> tuple[tuple[str, str], ...]:
     """(brand name, registrable label) for every brand domain."""
-    out = []
-    for b in load_brands():
-        for d in b.domains:
-            out.append((b.name, registrable_label(d)))
-    return out
+    return tuple((b.name, registrable_label(d)) for b in load_brands() for d in b.domains)
 
 
+@lru_cache(maxsize=4096)
 def check_host(host: str) -> tuple[str, Severity, str, dict] | None:
     """Return (finding id, severity, explanation, evidence) or None."""
     if not host or "." not in host:
@@ -156,6 +155,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 targets.append(("link", h))
 
     findings: list[Finding] = []
+    link_groups: dict[str, dict] = {}
     seen: set[str] = set()
     for role, host in targets:
         if host in seen:
@@ -170,6 +170,16 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         if role == "sender" and fid != "lookalike.idn":
             ctx.facts["sender_lookalike"] = True
         where = {"sender": "The sender's domain", "reply-to": "The Reply-To domain", "link": "A link's domain"}[role]
+        if role == "link":
+            # One finding per kind of link problem, with examples, as for other link checks.
+            group = link_groups.get(fid)
+            if group:
+                group["count"] += 1
+                if len(group["examples"]) < 5:
+                    group["examples"].append(ev)
+                continue
+            link_groups[fid] = {"count": 1, "examples": [ev], "explanation": explanation, "severity": sev}
+            continue
         findings.append(
             Finding(
                 fid, CAT, sev,
@@ -178,4 +188,11 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 {**ev, "role": role},
             )
         )
+    for fid, g in link_groups.items():
+        title = ("A link's domain imitates a known organisation" if fid != "lookalike.idn"
+                 else "A link's domain uses international characters")
+        if g["count"] > 1:
+            title = title.replace("A link's domain", f"{g['count']} links' domains").replace("imitates", "imitate").replace("uses", "use")
+        findings.append(Finding(fid, CAT, g["severity"], title, g["explanation"],
+                                {"role": "link", "count": g["count"], "examples": g["examples"]}))
     return findings

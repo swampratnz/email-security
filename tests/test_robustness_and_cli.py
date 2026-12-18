@@ -26,6 +26,8 @@ def test_random_bytes_never_crash():
         report = analyze(bytes(base))
         report.to_dict()
         report.to_text()
+        # The safety net turns a crashed check into a finding; in tests that's still a bug.
+        assert "internal.check_failed" not in {f.id for f in report.findings}, report.to_dict()
 
 
 @pytest.mark.parametrize("raw", [b"", b"\n\n", b"not an email at all", "From: ünïcode <a@b.c>\n\nhi".encode()])

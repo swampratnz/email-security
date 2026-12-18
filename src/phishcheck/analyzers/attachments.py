@@ -147,9 +147,14 @@ def _check(att: Attachment) -> list[tuple[str, Severity, str, str]]:
                 f"'{name}' contains active content, which is unusual for an ordinary document.",
             ))
 
-    if magic == "zip" and ext not in ("docx", "xlsx", "pptx", "odt", "ods", "odp", "jar", "apk", "epub"):
+    # Archive tools find a zip's directory at the end of the file, so junk bytes in front
+    # of it don't stop it opening: check the structure, not just the first bytes.
+    looks_zip = magic == "zip" or (
+        (ext in ARCHIVE or not magic) and zipfile.is_zipfile(io.BytesIO(att.payload))
+    )
+    if looks_zip and ext not in ("docx", "xlsx", "pptx", "odt", "ods", "odp", "jar", "apk", "epub"):
         out += _check_archive(att, name)
-    elif ext in ARCHIVE and magic != "zip" and not att.placeholder:
+    elif ext in ARCHIVE and not looks_zip and not att.placeholder:
         out.append((
             "attachments.archive", Severity.LOW,
             "An attachment is a compressed archive",

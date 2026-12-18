@@ -34,7 +34,12 @@ def make_message(
     msg = EmailMessage()
     if auth is not None:
         domain = from_.rsplit("@", 1)[-1].rstrip(">")
-        msg["Authentication-Results"] = auth.format(d=domain)
+        results = auth.format(d=domain)
+        first = results.split(";", 1)[0].strip()
+        # The receiving server records itself in a Received header above its results.
+        by = "AM0PR01MB1234.eurprd01.prod.outlook.com" if "=" in first else first
+        msg["Received"] = f"from mail.sender.example ([192.0.2.1]) by {by} with ESMTPS; Thu, 17 Dec 2026 01:00:00 +0000"
+        msg["Authentication-Results"] = results
     msg["From"] = from_
     msg["To"] = "reader@example.org"
     msg["Subject"] = subject

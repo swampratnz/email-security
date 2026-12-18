@@ -26,6 +26,7 @@ _FREESECT = 0xFFFFFFFF
 _NOSTREAM = 0xFFFFFFFF
 _MAX_DEPTH = 8
 _MAX_ENTRIES = 50_000
+_MAX_ATTACHMENTS = 200
 
 
 class MsgError(ValueError):
@@ -53,6 +54,9 @@ class CompoundFile:
         if len(data) < 512 or not is_msg(data):
             raise MsgError("not an OLE compound file")
         self.data = data
+        # Total bytes all reads may return. A real file reads each byte about once; a
+        # crafted one can point many entries at the same data to exhaust memory.
+        self.budget = 4 * len(data) + (1 << 20)
         major, _, sector_shift, mini_shift = struct.unpack_from("<HHHH", data, 0x1A)
         if sector_shift not in (9, 12) or mini_shift != 6:
             raise MsgError("unsupported sector size")
@@ -85,7 +89,7 @@ class CompoundFile:
         if first_minifat < self.n_sectors:
             raw = self._read_chain(first_minifat, self.fat, self._sector)
             self.minifat = list(struct.unpack(f"<{len(raw) // 4}I", raw[: len(raw) // 4 * 4]))
-        self._link(0, set(), 0)
+        self._link()
         self.root = root
 
     def _sector(self, n: int) -> bytes:
@@ -97,7 +101,11 @@ class CompoundFile:
         out, seen, s = [], set(), start
         while s < len(fat) and s not in seen:
             seen.add(s)
-            out.append(reader(s))
+            chunk = reader(s)
+            self.budget -= len(chunk)
+            if self.budget < 0:
+                raise MsgError("file asks for far more data than it contains")
+            out.append(chunk)
             s = fat[s]
         return b"".join(out)
 
@@ -116,22 +124,31 @@ class CompoundFile:
             size &= 0xFFFFFFFF
         return _Entry(name, kind, left, right, child, start, size)
 
-    def _link(self, idx: int, visiting: set[int], depth: int) -> None:
-        """Attach each storage's children (a binary tree of siblings) as a dict."""
-        if depth > _MAX_DEPTH:
-            return
-        parent = self.entries[idx]
-        stack, seen = [parent.child], set()
-        while stack:
-            i = stack.pop()
-            if i == _NOSTREAM or i >= len(self.entries) or i in seen or i in visiting:
-                continue
-            seen.add(i)
-            e = self.entries[i]
-            parent.children[e.name.upper()] = e
-            stack += [e.left, e.right]
-            if e.kind == 1:
-                self._link(i, visiting | {idx}, depth + 1)
+    def _link(self) -> None:
+        """Attach each storage's children (a binary tree of siblings) as a dict.
+
+        Every entry gets at most one parent, so a crafted file can't make storages share
+        subtrees and blow the walk up exponentially; the total work is linear.
+        """
+        assigned = {0}
+        queue = [(0, 0)]
+        while queue:
+            idx, depth = queue.pop()
+            parent = self.entries[idx]
+            stack, seen = [parent.child], set()
+            while stack:
+                i = stack.pop()
+                if i == _NOSTREAM or i >= len(self.entries) or i in seen:
+                    continue
+                seen.add(i)
+                e = self.entries[i]
+                stack += [e.left, e.right]
+                if i in assigned:
+                    continue
+                assigned.add(i)
+                parent.children[e.name.upper()] = e
+                if e.kind == 1 and depth < _MAX_DEPTH:
+                    queue.append((i, depth + 1))
 
     def read(self, e: _Entry) -> bytes:
         if e.kind != 2:
@@ -192,9 +209,13 @@ def _convert(cf: CompoundFile, storage: _Entry, depth: int) -> MsgConversion:
     else:
         body.set_content(text or "")
 
+    attached = 0
     for name, entry in sorted(storage.children.items()):
         if not name.startswith("__ATTACH_VERSION1.0_#") or entry.kind != 1:
             continue
+        attached += 1
+        if attached > _MAX_ATTACHMENTS:
+            break
         fname = _prop(cf, entry, "3707") or _prop(cf, entry, "3704") or _prop(cf, entry, "3001") or "attachment"
         if isinstance(fname, bytes):
             fname = fname.decode("utf-8", "replace")

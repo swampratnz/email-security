@@ -49,7 +49,8 @@ Each item says why it matters, with the evidence behind it where there is some.
 |---|---|---|---|
 | 5.1 | **A `main` branch as the default, and tagged releases with a changelog** | The default branch is a working branch name; releases make the claude.ai download link stable | S |
 | 5.2 | **Continuous fuzzing of the parsers** | The `.msg` reader and MIME handling face attacker-written input. The test suite already fuzzes; a coverage-guided fuzzer would find deeper cases | M |
-| 5.3 | **Pin workflow actions to commit hashes; attest release artifacts** | The release zip is what people install; make its provenance checkable | S |
+| 5.3 | **Attest release artifacts** | The release zip is what people install; make its provenance checkable (workflow actions are already pinned to commit hashes) | S |
+| 5.5 | **Stronger trust for authentication results** | Results are now trusted only when a `Received` header above them names the same server. A sender who forges both, sent to a server that adds no results of its own, can still pass; users can close that with `--trust-authserv` for their provider. Ship per-provider defaults | S |
 | 5.4 | **Submit to the Anthropic plugin directory** | Discoverability, once 1.1 to 1.3 give it numbers worth standing behind | S |
 
 ## Suggested order
