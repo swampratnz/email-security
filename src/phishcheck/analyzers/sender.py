@@ -69,6 +69,18 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
             )
         )
 
+    if "=?" in sender.address:
+        findings.append(
+            Finding(
+                "sender.encoded_address", CAT, Severity.HIGH,
+                "The sender's address contains encoded text",
+                f"'{sender.address}' hides part of the address in an encoded form, which isn't valid "
+                "in an email address. Some mail apps decode it for display, so the address you see "
+                "may not be the real one.",
+                {"address": sender.address},
+            )
+        )
+
     if host_matches(domain, "onmicrosoft.com"):
         findings.append(
             Finding(
@@ -113,6 +125,29 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         )
 
     findings += _impersonates_recipient_org(email, domain)
+
+    history = ctx.options.sender_history
+    if history == 0:
+        findings.append(
+            Finding(
+                "sender.first_contact", CAT, Severity.LOW,
+                "You've never had email from this sender's domain before",
+                f"Your mailbox has no earlier messages from '{registrable_domain(domain)}'. That's "
+                "normal for a new contact, but a first-time sender claiming to be your bank, a "
+                "supplier you pay, a colleague or your own IT is a strong warning sign.",
+                {"domain": registrable_domain(domain)},
+            )
+        )
+    elif history:
+        findings.append(
+            Finding(
+                "sender.known_contact", CAT, Severity.INFO,
+                f"You've had earlier email from this sender's domain ({history}{'+' if history >= 5 else ''})",
+                "A familiar domain is reassuring only if the address is genuine: hijacked accounts "
+                "send from familiar addresses too, so this never lowers the risk.",
+                {"domain": registrable_domain(domain), "earlier_messages": history},
+            )
+        )
 
     # Replies go somewhere else.
     for rt in email.reply_to:

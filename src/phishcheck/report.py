@@ -120,6 +120,18 @@ def _clean_excerpt(text: str, limit: int) -> str:
     return text[:limit] + (" [...truncated]" if len(text) > limit else "")
 
 
+def _search_safe_domain(domain: str) -> str:
+    """The sender's registrable domain in ASCII, or '' if it has anything but letters,
+    digits, dots and hyphens: safe to put in a mailbox search."""
+    from .domains import registrable_domain
+
+    try:
+        d = registrable_domain(domain).encode("idna").decode("ascii")
+    except (UnicodeError, ValueError):
+        return ""
+    return d if re.fullmatch(r"[a-z0-9.-]{3,253}", d) and "." in d else ""
+
+
 @dataclass
 class Report:
     email: ParsedEmail
@@ -147,6 +159,7 @@ class Report:
             },
             "message": {
                 "from": sender.address if sender else "",
+                "sender_domain": _search_safe_domain(sender.domain if sender else ""),
                 "from_display_name": sender.display_name if sender else "",
                 "reply_to": [a.address for a in e.reply_to],
                 "return_path": e.return_path,

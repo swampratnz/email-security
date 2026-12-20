@@ -99,6 +99,9 @@ def main(argv: list[str] | None = None) -> int:
                    "attachments. Use this instead of --attachment when names come from the email.")
     p.add_argument("--triage", metavar="FILE",
                    help="Quick check of many messages from a JSON list of connector search results.")
+    p.add_argument("--sender-history", type=int, metavar="N",
+                   help="How many earlier messages the user has from the sender's domain (0 = "
+                   "first contact), looked up in their mailbox. Optional.")
     p.add_argument("--json", action="store_true", help="Output JSON.")
     p.add_argument("--excerpt", type=int, default=0, metavar="N",
                    help="Include the first N characters of the visible body, marked as untrusted.")
@@ -116,7 +119,9 @@ def main(argv: list[str] | None = None) -> int:
     if (args.headers or args.attachment or args.attachment_list) and not args.connector_json:
         p.error("--headers, --attachment and --attachment-list go with --connector-json")
 
-    options = Options(trusted_authserv_ids=tuple(args.trust_authserv))
+    if args.sender_history is not None and args.sender_history < 0:
+        p.error("--sender-history must be 0 or more")
+    options = Options(trusted_authserv_ids=tuple(args.trust_authserv), sender_history=args.sender_history)
     try:
         if args.triage:
             rows, worst = _triage(args, options)

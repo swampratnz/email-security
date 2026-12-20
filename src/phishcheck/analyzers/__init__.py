@@ -18,6 +18,9 @@ class Options:
     # Authentication-Results headers are trusted only from these authserv-ids. When empty,
     # the topmost header (added by the final receiving server) is used.
     trusted_authserv_ids: tuple[str, ...] = ()
+    # How many earlier messages the user has from the sender's domain, if the caller looked
+    # it up (e.g. Claude searching the mailbox through a connector). None means unknown.
+    sender_history: int | None = None
 
 
 @dataclass

@@ -41,7 +41,7 @@ def make_message(
         msg["Received"] = f"from mail.sender.example ([192.0.2.1]) by {by} with ESMTPS; Thu, 17 Dec 2026 01:00:00 +0000"
         msg["Authentication-Results"] = results
     msg["From"] = from_
-    msg["To"] = "reader@example.org"
+    msg["To"] = "reader@recipient.example"
     msg["Subject"] = subject
     if reply_to:
         msg["Reply-To"] = reply_to

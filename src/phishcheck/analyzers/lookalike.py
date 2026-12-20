@@ -12,6 +12,7 @@ from functools import lru_cache
 from ..domains import (
     edit_distance,
     host_matches,
+    is_free_mail,
     is_mixed_script,
     load_brands,
     registrable_domain,
@@ -30,6 +31,21 @@ CAT = "lookalike"
 _GENERIC_TOKENS = frozenset(
     {"chase", "spark", "realme", "norton", "office", "live", "outlook", "one", "windows", "azure", "xbox", "bing"}
 )
+
+
+_WHAT = {
+    "lookalike.idn": "uses international characters",
+    "lookalike.own_domain": "imitates your own domain",
+    "lookalike.own_domain_other_tld": "uses your own domain's name with a different ending",
+}
+_WHAT_PLURAL = {
+    "lookalike.idn": "use international characters",
+    "lookalike.own_domain": "imitate your own domain",
+    "lookalike.own_domain_other_tld": "use your own domain's name with a different ending",
+}
+for _fid in ("mixed_script", "homoglyph", "typosquat", "brand_domain_embedded", "brand_other_tld", "brand_in_domain"):
+    _WHAT[f"lookalike.{_fid}"] = "imitates a known organisation"
+    _WHAT_PLURAL[f"lookalike.{_fid}"] = "imitate a known organisation"
 
 
 # Letter pairs easily mistaken for each other at a glance.
@@ -143,6 +159,55 @@ def check_host(host: str) -> tuple[str, Severity, str, dict] | None:
     return None
 
 
+@lru_cache(maxsize=4096)
+def check_own_domain(host: str, own: str) -> tuple[str, Severity, str, dict] | None:
+    """Is ``host`` made to look like ``own``, the recipient's own domain?
+
+    Business email compromise uses domains like contos0.co.nz or contoso.co.nz.verify.top
+    against contoso.co.nz. Stricter than the brand checks, because people's and companies'
+    domains are often ordinary words: typos only count under the same ending (so
+    watsons.co.nz doesn't match watson.geek.nz), and a name merely appearing inside another
+    domain doesn't count at all.
+    """
+    if not host or "." not in host or host_matches(host, own):
+        return None
+    uni = to_unicode(host)
+    reg = registrable_domain(uni)
+    label, _, suffix = reg.partition(".")
+    own_label, _, own_suffix = own.partition(".")
+    if len(own_label) < 3:
+        return None
+    ev = {"host": host, "own_domain": own}
+
+    if any(p != own_label and skeleton(p) == skeleton(own_label) for p in {label, *label.split("-")} if p):
+        return ("lookalike.own_domain", Severity.HIGH,
+                f"'{uni}' is made to look like your own domain '{own}' using look-alike characters.", ev)
+    if re.search(r"(^|[.-])" + re.escape(own) + r"[.-]", uni):
+        return ("lookalike.own_domain", Severity.HIGH,
+                f"'{uni}' contains your own domain '{own}' but actually belongs to '{reg}'.", ev)
+    if suffix == own_suffix and len(own_label) >= 5 and label != own_label:
+        limit = 2 if len(own_label) >= 10 else 1
+        if edit_distance(label, own_label, limit) <= limit:
+            return ("lookalike.own_domain", Severity.HIGH,
+                    f"'{reg}' differs from your own domain '{own}' by only "
+                    f"{edit_distance(label, own_label, limit)} character(s).", ev)
+    if label == own_label and suffix != own_suffix:
+        return ("lookalike.own_domain_other_tld", Severity.LOW,
+                f"'{reg}' uses the same name as your own domain '{own}' with a different ending. "
+                "It may be another domain your organisation owns, or one registered to imitate it.", ev)
+    return None
+
+
+def _own_domains(email: ParsedEmail) -> list[str]:
+    """The recipient's own domains (not free webmail, where the name isn't theirs)."""
+    out = []
+    for r in email.recipients:
+        d = registrable_domain(r.domain)
+        if d and not is_free_mail(d) and d not in out:
+            out.append(d)
+    return out
+
+
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     targets: list[tuple[str, str]] = []
     if email.sender and email.sender.domain:
@@ -154,6 +219,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
             if h:
                 targets.append(("link", h))
 
+    own_domains = _own_domains(email)
     findings: list[Finding] = []
     link_groups: dict[str, dict] = {}
     seen: set[str] = set()
@@ -161,7 +227,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         if host in seen:
             continue
         seen.add(host)
-        hit = check_host(host)
+        hit = next((h for own in own_domains if (h := check_own_domain(host, own))), None) or check_host(host)
         if not hit:
             continue
         fid, sev, explanation, ev = hit
@@ -180,19 +246,11 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 continue
             link_groups[fid] = {"count": 1, "examples": [ev], "explanation": explanation, "severity": sev}
             continue
-        findings.append(
-            Finding(
-                fid, CAT, sev,
-                f"{where} imitates a known organisation" if fid != "lookalike.idn" else f"{where} uses international characters",
-                explanation,
-                {**ev, "role": role},
-            )
-        )
+        findings.append(Finding(fid, CAT, sev, f"{where} {_WHAT[fid]}", explanation, {**ev, "role": role}))
     for fid, g in link_groups.items():
-        title = ("A link's domain imitates a known organisation" if fid != "lookalike.idn"
-                 else "A link's domain uses international characters")
+        title = f"A link's domain {_WHAT[fid]}"
         if g["count"] > 1:
-            title = title.replace("A link's domain", f"{g['count']} links' domains").replace("imitates", "imitate").replace("uses", "use")
+            title = f"{g['count']} links' domains {_WHAT_PLURAL[fid]}"
         findings.append(Finding(fid, CAT, g["severity"], title, g["explanation"],
                                 {"role": "link", "count": g["count"], "examples": g["examples"]}))
     return findings

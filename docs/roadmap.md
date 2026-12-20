@@ -17,11 +17,7 @@ Each item says why it matters, with the evidence behind it where there is some.
 
 | # | Improvement | Why | Effort |
 |---|---|---|---|
-| 2.1 | **Sender history through the connector** | "First time this domain has ever emailed you, but it claims to be your bank" is one of the strongest signals and costs one mailbox search. Skill-only change: search for earlier mail from the sender's domain | S |
-| 2.2 | **Look-alikes of the user's own and frequent contacts' domains** | Business email compromise uses `contoso-co.nz` against `contoso.co.nz`. Today only brands in `brands.json` are protected. Treat the recipient's domain (and, via the connector, frequent correspondents) as protected names | S |
-| 2.3 | **Fake replies** | A subject starting "RE:" with no `In-Reply-To`/`References` headers is a cheap, deterministic sign of a fake reply chain | S |
 | 2.4 | **Look inside HTML and PDF attachments** | Many phish now hide the login form or link in an attached HTML or PDF. Run the existing link and form checks on HTML attachments; extract links from PDFs | M |
-| 2.5 | **QR codes and callback scams** | "Quishing" puts the link in a QR image; "call this number to cancel" scams have no link at all. Claude can read images and phone numbers: add both to the skill's content checklist | S |
 | 2.6 | **Opt-in domain age and reputation** | A domain registered last week is a strong signal. RDAP is free; Safe Browsing (non-commercial) and URLhaus need the user's own key. Must stay opt-in, send no full URLs, and degrade cleanly where the sandbox has no network | M |
 | 2.7 | **Full Public Suffix List and Unicode confusables table** | Both are approximated by small built-in lists. Bundle snapshots as data files, refreshed by a scheduled workflow | S |
 | 2.8 | **Bigger, community-maintained brand list** | Look-alike detection only knows ~47 organisations. Country packs (banks, couriers, tax and transport agencies) are an easy way for others to contribute | S, ongoing |
@@ -53,9 +49,24 @@ Each item says why it matters, with the evidence behind it where there is some.
 | 5.5 | **Stronger trust for authentication results** | Results are now trusted only when a `Received` header above them names the same server. A sender who forges both, sent to a server that adds no results of its own, can still pass; users can close that with `--trust-authserv` for their provider. Ship per-provider defaults | S |
 | 5.4 | **Submit to the Anthropic plugin directory** | Discoverability, once 1.1 to 1.3 give it numbers worth standing behind | S |
 
+## Done
+
+- **Sender history** (was 2.1): the skill counts earlier mail from the sender's domain
+  through the connector and passes it in (`--sender-history`); a first contact is flagged.
+- **Look-alikes of your own domain** (was 2.2): the recipient's domain is protected like a
+  brand, with stricter rules so ordinary-word domains don't misfire. Frequent
+  correspondents' domains aren't covered yet.
+- **Fake replies** (was 2.3): "RE:" with no reply headers, when real headers are
+  available. Mailing-list mail and Outlook thread markers count as reply evidence.
+- **QR codes and callback scams** (was 2.5): image-only emails and phone-a-number-about-a-
+  charge lures are detected; the skill tells Claude to look at images for QR codes.
+
+Together these raised detection on the phishing corpus from 73.1% to 74.3%, with no
+change in false positives (0.2%). A first version of the fake-reply check flagged 1.2%
+of legitimate mail; refining it to recognise mailing lists and Outlook threading fixed
+that.
+
 ## Suggested order
 
-1. **Quick wins that raise detection without new risk:** 2.1, 2.2, 2.3, 2.5 (all small,
-   all offline or skill-only).
-2. **Trust before promotion:** 1.2 and 1.3, then 1.1 and 1.4, then publish the numbers.
-3. **Then** 2.4 and 2.6, and decide on 3.2 using the measurement from 3.1.
+1. **Trust before promotion:** 1.2 and 1.3, then 1.1 and 1.4, then publish the numbers.
+2. **Then** 2.4 and 2.6, and decide on 3.2 using the measurement from 3.1.

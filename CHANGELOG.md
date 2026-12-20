@@ -13,14 +13,15 @@ Then ask Claude "is this email legit?" and attach, paste, or point at the email 
 
 ## What's in it
 
-- Sender authentication (SPF, DKIM, DMARC; Microsoft 365's compauth), Microsoft 365 filter verdicts including allow-rule overrides, look-alike domains, deceptive links, risky attachments, hidden text and instructions aimed at AI assistants.
+- Sender authentication (SPF, DKIM, DMARC; Microsoft 365's compauth), Microsoft 365 filter verdicts including allow-rule overrides, look-alike domains (of well-known organisations and of your own domain), deceptive links, risky attachments, hidden text and instructions aimed at AI assistants.
+- Fake replies ("RE:" with nothing it replies to), callback scams (call a number about a charge), image-only emails that hide a QR code, and first contact from a domain you've never had mail from (via the mail connector).
 - Reads `.eml`, Outlook `.msg`, pasted headers, and Claude's Gmail and Microsoft 365 connector output; quick inbox scans.
-- Never visits links or opens attachments; never calls an email "safe"; the analyzer's verdict is a floor Claude can raise but not lower.
+- Never visits links or opens attachments (Claude may look at image attachments for QR codes); never calls an email "safe"; the analyzer's verdict is a floor Claude can raise but not lower.
 - Hardened after an independent security review: every finding fixed and covered by regression tests.
 
 ## Known limits
 
-- The false-positive rate on modern mail hasn't been measured yet (0.2% on a 2002 corpus); 73% detection on a 2023–24 phishing corpus is an in-sample figure.
+- The false-positive rate on modern mail hasn't been measured yet (0.2% on a 2002 corpus); 74% detection on a 2023–24 phishing corpus is an in-sample figure.
 - No network checks (domain age, reputation) yet.
 - The claude.ai upload is built and tested to run, but this is the first release: please report any problems.
 

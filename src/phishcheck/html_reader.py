@@ -44,6 +44,7 @@ class HtmlView:
     links: list[Link] = field(default_factory=list)
     forms: list[Form] = field(default_factory=list)
     has_meta_refresh: bool = False
+    images: int = 0  # visible images, not counting 1x1 tracking pixels
 
 
 def _parse_style(style: str) -> dict[str, str]:
@@ -96,6 +97,7 @@ class _Reader(HTMLParser):
         self.links: list[Link] = []
         self.forms: list[Form] = []
         self.meta_refresh = False
+        self.images = 0
         self._link: Link | None = None
 
     @property
@@ -121,6 +123,9 @@ class _Reader(HTMLParser):
                 self.forms[-1].has_password = True
             else:
                 self.forms.append(Form(action="", has_password=True))
+        elif tag == "img" and attrs.get("src") and not hidden and not (
+                attrs.get("width", "").strip() in ("0", "1") or attrs.get("height", "").strip() in ("0", "1")):
+            self.images += 1
         elif tag == "meta" and attrs.get("http-equiv", "").lower() == "refresh":
             self.meta_refresh = True
         elif tag in ("area",) and attrs.get("href"):
@@ -188,4 +193,5 @@ def read_html(html: str) -> HtmlView:
         links=reader.links,
         forms=reader.forms,
         has_meta_refresh=reader.meta_refresh,
+        images=reader.images,
     )

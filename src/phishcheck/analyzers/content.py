@@ -8,6 +8,8 @@ recipient can't see, and text addressed to an AI rather than a person.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 
 from ..domains import is_mixed_script, skeleton
@@ -37,8 +39,47 @@ _INJECTION_PATTERNS = [
 ]
 _INJECTION = re.compile("|".join(f"(?:{p})" for p in _INJECTION_PATTERNS), re.I)
 
+# Reply prefixes in common languages: RE, AW (German), SV (Nordic), ANTW (Dutch),
+# RIF (Italian), ODP (Polish), and Chinese and Japanese forms.
+_REPLY_PREFIX = re.compile(r"^\s*(re|aw|sv|antw|rif|odp|回复|回覆|答复|返信)\s*(\[\d+\])?\s*[:：]", re.I)
+
+_PHONE = re.compile(r"(?<![\w/])\+?\(?\d{1,4}\)?(?:[ .-]?\(?\d{2,4}\)?){2,4}(?![\w/])")
+_CALL = re.compile(r"\b(call|dial|phone|ring|contact)\b", re.I)
+_CANCEL = re.compile(r"\b(cancel\w*|refund\w*|dispute|unauthori[sz]ed|did not authori[sz]e|renew\w*|auto-?renew\w*)\b", re.I)
+_MONEY = re.compile(r"(?:[$€£¥]|\b(?:USD|NZD|AUD|GBP|EUR|CAD)\b)\s?\d", re.I)
+
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+
+
+def _callback_lure(text: str) -> str | None:
+    """A phone number with a call prompt, a cancel/refund prompt and an amount all within
+    a few hundred characters of it: together, not scattered through a long newsletter."""
+    for m in _PHONE.finditer(text):
+        window = text[max(0, m.start() - 300): m.end() + 300]
+        if _CALL.search(window) and _CANCEL.search(window) and _MONEY.search(window):
+            return m.group(0)
+    return None
+
+
+def _has_reply_evidence(email: ParsedEmail) -> bool:
+    """Headers showing a message belongs to a conversation or a mailing list.
+
+    In-Reply-To and References are what mail apps add to replies. Outlook and Exchange
+    also mark replies in Thread-Index: 22 bytes for a new conversation, plus 5 per reply.
+    Mailing lists can strip reply headers, and aren't where fake-reply fraud happens.
+    """
+    if email.header_values("In-Reply-To") or email.header_values("References"):
+        return True
+    if any(email.header_values(h) for h in ("List-Id", "List-Post", "List-Unsubscribe", "Mailing-List")):
+        return True
+    for value in email.header_values("Thread-Index"):
+        try:
+            if len(base64.b64decode(value.strip() + "==", validate=False)) > 22:
+                return True
+        except (binascii.Error, ValueError):
+            pass
+    return False
 
 
 def _words(text: str) -> set[str]:
@@ -142,6 +183,53 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 "Latin letters with identical-looking Cyrillic or Greek ones. Legitimate senders "
                 "have no reason to do this; it is used to slip past spam filters.",
                 {"words": body_mixed[:10], "count": len(body_mixed)},
+            )
+        )
+
+    # "RE:" with nothing it replies to: a fake conversation, common in invoice fraud. Only
+    # judged when we have the real headers (connector JSON doesn't carry them).
+    if (_REPLY_PREFIX.match(email.subject)
+            and email.source in ("eml", "outlook_msg", "connector_with_headers", "headers_only")
+            and email.header_values("Received")
+            and not _has_reply_evidence(email)):
+        findings.append(
+            Finding(
+                "content.fake_reply", CAT, Severity.MEDIUM,
+                "The subject says it's a reply, but it isn't replying to anything",
+                "The subject starts like a reply, but the message has none of the headers mail "
+                "apps add to real replies. Scammers fake a conversation history to make a "
+                "request look like an ongoing discussion.",
+                {"subject": email.subject[:120]},
+            )
+        )
+
+    # An email that is almost all image hides its words, and often a QR code, from filters.
+    image_attachments = sum(1 for a in email.attachments if a.content_type.startswith("image/"))
+    if len(re.sub(r"\s+", "", visible)) < 40 and (email.html.images or image_attachments) and email.source != "triage":
+        findings.append(
+            Finding(
+                "content.image_only", CAT, Severity.LOW,
+                "The email is almost entirely an image",
+                "There is little or no text, just an image. Scammers do this to hide their words, "
+                "or a QR code to scan, from filters. Look at the image: a QR code asking you to sign "
+                "in or 'verify' is a strong phishing sign.",
+                {"images": email.html.images + image_attachments},
+            )
+        )
+
+    # Callback scams ("renewed for $399.99, call to cancel") have no link: the phone call is
+    # the attack. Needs a phone number, a cancel or refund prompt and an amount together.
+    lure = _callback_lure(f"{email.subject}\n{visible}")
+    if lure:
+        findings.append(
+            Finding(
+                "content.callback_lure", CAT, Severity.MEDIUM,
+                "The email pushes you to phone a number about a charge",
+                "It mentions a payment and asks you to call to cancel, dispute or get a refund. "
+                "Fake renewal and invoice emails use this to get victims on the phone, where "
+                "they're talked into giving remote access or card details. Never call a number "
+                "from an unexpected email; use the one on the company's own website.",
+                {"phone": lure[:40]},
             )
         )
 

@@ -94,6 +94,14 @@ class ParsedEmail:
 MAX_ADDRESS_HEADER = 16_384
 
 
+def _unescape_8bit(value: str) -> str:
+    """Raw UTF-8 in headers (allowed, and common with look-alike Cyrillic letters) reaches
+    us as surrogate escapes; turn those back into the real characters."""
+    if any("\udc80" <= c <= "\udcff" for c in value):
+        return value.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    return value
+
+
 def _decode_words(value: str) -> str:
     """Decode RFC 2047 encoded-words ('=?utf-8?b?...?=')."""
     try:
@@ -112,7 +120,7 @@ def _raw_header(msg: Message, name: str, decode: bool = True) -> str:
     name = name.lower()
     for k, v in msg.raw_items():
         if k.lower() == name:
-            v = re.sub(r"\r?\n[ \t]", " ", str(v)).strip()
+            v = _unescape_8bit(re.sub(r"\r?\n[ \t]", " ", str(v)).strip())
             return _decode_words(v) if decode else v
     return ""
 
@@ -120,7 +128,7 @@ def _raw_header(msg: Message, name: str, decode: bool = True) -> str:
 def _all_headers(msg: Message) -> list[tuple[str, str]]:
     """Every header in order, unfolded and decoded. Avoids the policy's structured
     parsing, which raises on some malformed input in some Python versions."""
-    return [(k, _decode_words(re.sub(r"\r?\n[ \t]", " ", str(v)).strip())) for k, v in msg.raw_items()]
+    return [(k, _decode_words(_unescape_8bit(re.sub(r"\r?\n[ \t]", " ", str(v)).strip()))) for k, v in msg.raw_items()]
 
 
 def _address(name: str, addr: str) -> Address:
