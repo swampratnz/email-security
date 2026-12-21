@@ -6,7 +6,7 @@ built, and how to run or change it.
 
 ## How it works
 
-A small program (the analyzer, in `src/phishcheck/`, Python standard library only) checks
+A small program (the analyzer, in `plugin/skills/phish-check/scripts/phishcheck/`, Python standard library only) checks
 the email first: sender authentication, look-alike domains, links that hide where they
 go, dangerous attachments, hidden text, and Microsoft 365's own filter verdict. Claude
 then explains the results and adds its reading of what the email is asking for. The
@@ -134,14 +134,19 @@ report.to_dict()  # verdict, findings, authentication, limitations
 ## Project layout
 
 ```text
-.claude-plugin/        plugin and marketplace manifests
-skills/phish-check/    the skill: SKILL.md (instructions for Claude) and its launcher
-src/phishcheck/        the analyzer (standard library only)
-  analyzers/           one module per area: auth, provider, sender, lookalike, links,
+.claude-plugin/        marketplace manifest (lists the plugin in plugin/)
+plugin/                the plugin itself: everything a user installs
+  .claude-plugin/      plugin manifest and icon
+  skills/phish-check/  SKILL.md (instructions for Claude) and scripts/:
+    check_email.py     the launcher
+    phishcheck/        the analyzer (standard library only)
+      analyzers/       one module per area: auth, provider, sender, lookalike, links,
                        attachments, content
-  data/                brand and domain lists
+      data/            brand and domain lists
+evals/                 end-to-end skill evaluations (kept outside plugin/)
 tests/                 tests and synthetic sample emails
-scripts/               build_skill.py (claude.ai zip), evaluate.py (corpus measurement)
+scripts/               build_skill.py (claude.ai zip), evaluate.py (corpus measurement),
+                       run_evals.sh (evaluations)
 docs/                  design notes and roadmap
 ```
 

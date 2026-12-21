@@ -24,11 +24,11 @@ test = ["pytest>=7"]
 phishcheck = "phishcheck.cli:entry"
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["plugin/skills/phish-check/scripts"]
 
 [tool.setuptools.package-data]
 phishcheck = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["plugin/skills/phish-check/scripts"]

@@ -14,7 +14,7 @@
 
 ## Adding organisations to the brand list
 
-`src/phishcheck/data/brands.json` drives look-alike and display-name checks. Local banks,
+`plugin/skills/phish-check/scripts/phishcheck/data/brands.json` drives look-alike and display-name checks. Local banks,
 couriers, tax agencies and government services are the most useful additions.
 
 - List only domains you can verify the organisation owns (check its official website).

@@ -16,7 +16,7 @@ from phishcheck.connectors import compose, triage_items, triage_message
 from conftest import FIXTURES, fixture_bytes, ids
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCHER = ROOT / "skills" / "phish-check" / "scripts" / "check_email.py"
+LAUNCHER = ROOT / "plugin" / "skills" / "phish-check" / "scripts" / "check_email.py"
 
 PHISH_HTML = (
     '<p>Your mailbox is full. <a href="https://paypal.com.account-verify.xyz/login">'
@@ -170,7 +170,7 @@ def _run(launcher: Path, *args: str) -> subprocess.CompletedProcess:
                           cwd=launcher.parent.parent, timeout=60)
 
 
-def test_skill_launcher_finds_plugin_src():
+def test_skill_launcher_finds_bundled_analyzer():
     out = _run(LAUNCHER, str(FIXTURES / "phish_paypal_homoglyph.eml"))
     assert out.returncode == 0 and "HIGH RISK" in out.stdout
 
@@ -185,7 +185,7 @@ def test_skill_zip_is_self_contained(tmp_path):
     with zipfile.ZipFile(z) as zf:
         names = zf.namelist()
         assert "phish-check/SKILL.md" in names
-        assert "phish-check/scripts/vendor/phishcheck/data/brands.json" in names
+        assert "phish-check/scripts/phishcheck/data/brands.json" in names
         assert not any("__pycache__" in n for n in names)
         zf.extractall(tmp_path / "x")
     out = _run(tmp_path / "x" / "phish-check" / "scripts" / "check_email.py", str(FIXTURES / "injection_hidden.eml"))
@@ -194,7 +194,7 @@ def test_skill_zip_is_self_contained(tmp_path):
 
 def test_skill_frontmatter_is_portable():
     # claude.ai rejects frontmatter keys outside the Agent Skills spec.
-    text = (ROOT / "skills" / "phish-check" / "SKILL.md").read_text()
+    text = (ROOT / "plugin" / "skills" / "phish-check" / "SKILL.md").read_text()
     front = text.split("---", 2)[1]
     keys = {line.split(":", 1)[0].strip() for line in front.strip().splitlines() if ":" in line and not line.startswith(" ")}
     assert keys <= {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
