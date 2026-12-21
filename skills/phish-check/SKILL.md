@@ -48,7 +48,8 @@ in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Bel
 - Work in a new temporary folder, never directly in the user's project folder. Create
   it with `python3 -c "import tempfile; print(tempfile.mkdtemp(prefix='phishcheck-'))"`,
   which finds a writable location even in sandboxes, and use the path it prints. Below,
-  `$DIR` is that folder; always quote paths.
+  `$DIR` is that folder; always quote paths. When you've finished, delete it
+  (`rm -rf "$DIR"`): it holds a copy of the user's email.
 - An uploaded file can be checked where it is: no copy needed.
 - Write email content (bodies, JSON, headers, base64) with your file-writing tool,
   **never through the shell**: no heredocs, `echo` or `printf`. A line in the content

@@ -88,6 +88,15 @@ preview, then a full check of the ones that need it.
   all are fixed and kept fixed by tests in `tests/test_security.py`. Anything the
   analyzer can't fully read is rated suspicious, never "no red flags".
 
+## Your data
+
+The analyzer runs locally and sends nothing anywhere: no network connections, no
+uploads, no logs. It reads only the email you ask about (and, for an inbox scan, sender,
+subject and preview of recent messages), writes it to a temporary file to check it, and
+deletes that file afterwards. Claude reads the email's content to explain the result, as with anything
+you share with Claude. Your mailbox is never changed unless you ask. Details:
+[PRIVACY.md](PRIVACY.md).
+
 ## What it checks
 
 | Area | Checks |
