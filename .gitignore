@@ -8,3 +8,6 @@ dist/
 # Evaluation corpora: never commit real mail
 corpus/
 *.mbox
+
+# Plugin eval output
+evals/results/

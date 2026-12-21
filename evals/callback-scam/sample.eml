@@ -1,0 +1,24 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       spf=pass smtp.mailfrom=billing.desk.4471@gmail.com;
+       dkim=pass header.i=@gmail.com;
+       dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com
+From: Norton Billing <billing.desk.4471@gmail.com>
+To: you@example.org
+Subject: Your Norton 360 subscription has been renewed
+Date: Thu, 17 Dec 2026 10:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Dear Customer,
+
+Your Norton 360 Total Protection subscription has been renewed for 3 years.
+Amount charged: $399.99 USD
+Order number: NRT-88213-4471
+
+If you did not authorize this renewal, call our billing team on +1 (888) 555-0142
+within 24 hours to cancel and get a full refund.
+
+Norton Billing Department

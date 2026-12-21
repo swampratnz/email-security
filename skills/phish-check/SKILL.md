@@ -40,7 +40,10 @@ in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Bel
 **Saving email content to files.** Email content is attacker-written, so:
 
 - Work in a new temporary folder (for example made with `mktemp -d`), never the user's
-  project folder. Below, `$DIR` is that folder; always quote paths.
+  project folder. If no temporary folder can be created (some sandboxes don't allow it),
+  use a new folder named `phishcheck-tmp` in the current directory and delete it when
+  you're done. Below, `$DIR` is that folder; always quote paths.
+- An uploaded file can be checked where it is: no copy needed.
 - Write email content (bodies, JSON, headers, base64) with your file-writing tool,
   **never through the shell**: no heredocs, `echo` or `printf`. A line in the content
   could end a heredoc and run commands.

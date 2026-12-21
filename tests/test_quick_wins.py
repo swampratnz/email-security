@@ -205,3 +205,11 @@ def test_callback_parts_must_be_close_together():
 def test_yahoo_style_list_headers_count_as_list_mail():
     assert "content.fake_reply" not in ids(analyze(make_message(
         subject="Re: [group] topic", headers={"Received": RECEIVED, "Mailing-List": "list group@yahoogroups.com"})))
+
+
+def test_callback_lure_from_fake_brand_sender_is_high():
+    raw = make_message(from_="Norton Billing <billing.desk.4471@gmail.com>",
+                       text="Your Norton subscription renewed for $399.99. To cancel, call +1 (888) 555-0142.")
+    r = analyze(raw)
+    assert next(f for f in r.findings if f.id == "content.callback_lure").severity.label == "high"
+    assert r.level == "high_risk"

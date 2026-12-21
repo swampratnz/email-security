@@ -221,9 +221,12 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     # the attack. Needs a phone number, a cancel or refund prompt and an amount together.
     lure = _callback_lure(f"{email.subject}\n{visible}")
     if lure:
+        # With a fake brand sender as well ("Norton" from a gmail.com address), the two
+        # signals corroborate each other.
+        corroborated = ctx.facts.get("claimed_brand") or ctx.facts.get("sender_lookalike")
         findings.append(
             Finding(
-                "content.callback_lure", CAT, Severity.MEDIUM,
+                "content.callback_lure", CAT, Severity.HIGH if corroborated else Severity.MEDIUM,
                 "The email pushes you to phone a number about a charge",
                 "It mentions a payment and asks you to call to cancel, dispute or get a refund. "
                 "Fake renewal and invoice emails use this to get victims on the phone, where "

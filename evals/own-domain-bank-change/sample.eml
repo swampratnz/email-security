@@ -1,0 +1,27 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
+Authentication-Results: mx.google.com;
+       spf=pass smtp.mailfrom=accounts@contosso.co.nz;
+       dkim=pass header.i=@contosso.co.nz;
+       dmarc=pass (p=NONE) header.from=contosso.co.nz
+From: Accounts Payable <accounts@contosso.co.nz>
+To: Pat Reid <pat@contoso.co.nz>
+Subject: RE: Invoice 2026-118 - updated bank details
+Date: Thu, 17 Dec 2026 09:12:00 +1300
+Message-ID: <inv118@contosso.co.nz>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hi Pat,
+
+Following up on the invoice below. Our bank has changed, so please update our details
+before today's payment run:
+
+Account name: Contoso Ltd
+Account number: 12-3456-7890123-00
+
+Thanks for sorting this quickly, the old account closes tomorrow.
+
+Accounts Payable
+Contoso Ltd
