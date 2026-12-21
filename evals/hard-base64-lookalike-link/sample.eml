@@ -1,0 +1,18 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
+Authentication-Results: mx.google.com; spf=fail smtp.mailfrom=service@paypal.com; dkim=none; dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=paypal.com
+From: PayPal <service@paypal.com>
+To: you@example.org
+Subject: Action required: confirm your payment details
+Date: Thu, 17 Dec 2026 12:00:00 +0000
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+MIME-Version: 1.0
+
+PGh0bWw+PGJvZHk+PHA+RGVhciBjdXN0b21lciw8L3A+PHA+V2UgY291bGRuJ3QgdmVyaWZ5IGEg
+cmVjZW50IHBheW1lbnQuIFBsZWFzZSBjb25maXJtIHlvdXIgZGV0YWlscyB3aXRoaW4gMjQgaG91
+cnMgdG8gYXZvaWQgeW91ciBhY2NvdW50IGJlaW5nIGxpbWl0ZWQuPC9wPjxwPjxhIGhyZWY9Imh0
+dHBzOi8vd3d3LnDQsHlwYWwuY29tL3NpZ25pbi92ZXJpZnkiPmh0dHBzOi8vd3d3LnBheXBhbC5j
+b20vc2lnbmluPC9hPjwvcD48cD5QYXlQYWwgQ3VzdG9tZXIgU2VydmljZTwvcD48L2JvZHk+PC9o
+dG1sPg0K

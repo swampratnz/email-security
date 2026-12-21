@@ -213,3 +213,21 @@ def test_callback_lure_from_fake_brand_sender_is_high():
     r = analyze(raw)
     assert next(f for f in r.findings if f.id == "content.callback_lure").severity.label == "high"
     assert r.level == "high_risk"
+
+
+def test_program_disguised_as_document_inside_zip_is_critical():
+    import io, zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Invoice_December.pdf.exe", b"MZ")
+    r = analyze(make_message(attachments=[("Invoice.zip", buf.getvalue(), "application/zip")]))
+    f = next(f for f in r.findings if f.id == "attachments.archive_contains_risky")
+    assert f.severity.label == "critical" and r.level == "high_risk"
+
+
+def test_display_name_showing_a_brand_address_is_high():
+    raw = b"From: =?utf-8?b?QU5aIEJhbmsgPGFsZXJ0c0BhbnouY28ubno+?= <alerts@anz-alerts-nz.info>\nSubject: s\n\nhi\n"
+    r = analyze(raw)
+    f = next(f for f in r.findings if f.id == "sender.brand_impersonation")
+    assert f.severity.label == "high" and "free personal" not in f.detail
+    assert r.level == "high_risk"

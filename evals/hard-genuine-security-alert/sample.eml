@@ -1,0 +1,15 @@
+Received: from mail-sy4aus01on2041.outbound.protection.outlook.com (mail-sy4aus01on2041.outbound.protection.outlook.com. [40.107.107.41])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:02 -0800 (PST)
+Authentication-Results: mx.google.com; dkim=pass header.i=@accountprotection.microsoft.com; spf=pass smtp.mailfrom=account-security-noreply@accountprotection.microsoft.com; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=accountprotection.microsoft.com
+From: Microsoft account team
+ <account-security-noreply@accountprotection.microsoft.com>
+To: you@example.org
+Subject: Microsoft account unusual sign-in activity
+Date: Thu, 17 Dec 2026 08:59:58 +0000
+Message-ID: <ALERT.3F2A@accountprotection.microsoft.com>
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><h2>Microsoft account</h2><h1>Unusual sign-in activity</h1><p>We detected something unusual about a recent sign-in to the Microsoft account yo**@example.org.</p><p>Country/region: Australia<br>IP address: 203.0.113.41<br>Date: 17/12/2026 9:14 AM (NZDT)<br>Platform: Windows<br>Browser: Edge</p><p>Please go to your recent activity page to let us know whether or not this was you. If this wasn't you, we'll help you secure your account.</p><p><a href="https://account.live.com/Activity">Review recent activity</a></p><p>To opt out or change where you receive security notifications, <a href="https://account.live.com/SecurityNotifications/Update">click here</a>.</p><p>Thanks,<br>The Microsoft account team</p></body></html>

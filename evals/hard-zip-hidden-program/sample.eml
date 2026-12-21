@@ -1,0 +1,34 @@
+Received: from mail.harboursupplies.example (mail.harboursupplies.example. [192.0.2.25])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:02 -0800 (PST)
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=accounts@harboursupplies.example; dkim=pass header.i=@harboursupplies.example; dmarc=pass header.from=harboursupplies.example
+From: Kim from Harbour Supplies <accounts@harboursupplies.example>
+To: you@example.org
+Subject: December invoice
+Date: Thu, 17 Dec 2026 15:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============1059034357807590857=="
+
+--===============1059034357807590857==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+SGksDQoNClBsZWFzZSBmaW5kIG91ciBEZWNlbWJlciBpbnZvaWNlIGF0dGFjaGVkLiBMZXQgbWUg
+a25vdyBpZiB5b3UgaGF2ZSBhbnkgcXVlc3Rpb25zLg0KDQpLaW0NCkhhcmJvdXIgU3VwcGxpZXMN
+Cg==
+
+--===============1059034357807590857==
+Content-Type: application/zip
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Invoice_December.zip"
+MIME-Version: 1.0
+
+UEsDBBQAAAAAABwKlV0QdM0hzAAAAMwAAAAYAAAASW52b2ljZV9EZWNlbWJlci5wZGYuZXhlTVqQ
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUEsBAhQDFAAAAAAAHAqVXRB0zSHMAAAAzAAA
+ABgAAAAAAAAAAAAAAIABAAAAAEludm9pY2VfRGVjZW1iZXIucGRmLmV4ZVBLBQYAAAAAAQABAEYA
+AAACAQAAAAA=
+
+--===============1059034357807590857==--

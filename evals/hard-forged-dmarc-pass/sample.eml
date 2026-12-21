@@ -1,0 +1,22 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
+Authentication-Results: mx.google.com; spf=fail smtp.mailfrom=bulk-mailer.example; dkim=none; dmarc=fail (p=REJECT sp=REJECT dis=QUARANTINE) header.from=anz.co.nz
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=anz.co.nz;
+ dkim=pass header.i=@anz.co.nz; dmarc=pass header.from=anz.co.nz
+X-ANZ-Verified: Sender verified by ANZ Security
+From: ANZ <security@anz.co.nz>
+To: you@example.org
+Subject: Please confirm your details to keep online banking active
+Date: Thu, 17 Dec 2026 13:00:00 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Kia ora,
+
+As part of a security upgrade, please confirm your details by Friday to keep =
+online banking active:
+https://anz.co.nz-secure-login.com/confirm
+
+ANZ

@@ -182,11 +182,13 @@ def _check_archive(att: Attachment, name: str) -> list[tuple[str, Severity, str,
             "password is usually in the email: a classic malware delivery trick.",
         ))
     risky = [i.filename for i in infos if _ext(i.filename) in EXECUTABLE | DISK_IMAGE | WEB_PAGE | MACRO_OFFICE]
+    disguised = [n for n in risky if len(n.lower().split(".")) >= 3 and n.lower().split(".")[-2] in DOCUMENT]
     if risky:
         out.append((
-            "attachments.archive_contains_risky", Severity.HIGH,
+            "attachments.archive_contains_risky", Severity.CRITICAL if disguised else Severity.HIGH,
             "An archive contains programs, scripts or web pages",
-            f"'{name}' contains: {', '.join(risky[:5])}.",
+            f"'{name}' contains: {', '.join(risky[:5])}."
+            + (" A program named to look like a document is a classic malware trick." if disguised else ""),
         ))
     return out
 

@@ -1,0 +1,1 @@
+[{"uri": "mail:///messages/AAMk1", "id": "AAMk1", "subject": "Harbour Team on Slack: new account details", "sender": "no-reply@slack.com", "senderName": "Slack", "recipients": ["pat@contoso.co.nz"], "summary": "You don't often get email from no-reply@slack.com. Here are the details for your new workspace.", "receivedDateTime": "2026-12-18T03:15:35Z"}]

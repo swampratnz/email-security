@@ -1,0 +1,15 @@
+Received: from mail.sender.example (mail.sender.example. [192.0.2.10])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:00 -0800 (PST)
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=alerts@anz-alerts-nz.info; dkim=pass header.i=@anz-alerts-nz.info; dmarc=pass header.from=anz-alerts-nz.info
+From: =?utf-8?b?QU5aIEJhbmsgPGFsZXJ0c0BhbnouY28ubno+?= <alerts@anz-alerts-nz.info>
+To: you@example.org
+Subject: New payee added to your account
+Date: Thu, 17 Dec 2026 14:00:00 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+A new payee was added to your account today. If this wasn't you, cancel it now at
+https://anz-alerts-nz.info/cancel-payee
+
+ANZ Bank

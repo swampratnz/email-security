@@ -111,7 +111,9 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     claimed = [b for b in brands_named_in(sender.display_name) if not b.owns(domain) or is_free_mail(domain)]
     if claimed:
         brand = claimed[0]
-        free = is_free_mail(domain)
+        # Free webmail, or a name that shows one of the brand's real addresses, is deliberate.
+        shown_brand_address = any(brand.owns(a.rsplit("@", 1)[1]) for a in _EMAIL_IN_TEXT.findall(sender.display_name))
+        free = is_free_mail(domain) or shown_brand_address
         ctx.facts["claimed_brand"] = brand.name
         findings.append(
             Finding(
@@ -119,7 +121,10 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 f"The sender's name says '{brand.name}', but the address is not one of theirs",
                 f"The message is from '{sender.address}'. {brand.name} sends from "
                 f"{', '.join(brand.domains[:4])}."
-                + (" It is a free personal email account, which organisations don't use for official mail." if free else ""),
+                + (" It is a free personal email account, which organisations don't use for official mail."
+                   if is_free_mail(domain) else "")
+                + (f" The name even shows a {brand.name} address, which isn't where the email came from."
+                   if shown_brand_address else ""),
                 {"display_name": sender.display_name, "address": sender.address, "brand": brand.name},
             )
         )

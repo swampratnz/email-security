@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: hard-base64-lookalike-link
+context:
+  scaffold_script: setup.sh
