@@ -13,7 +13,7 @@ from conftest import fixture_bytes, ids
         ("legit_newsletter.eml", "no_red_flags_found", {"auth.dmarc_pass"}),
         ("legit_personal.eml", "no_red_flags_found", {"auth.dmarc_pass"}),
         ("gmail_show_original.txt", "no_red_flags_found", {"auth.dmarc_pass"}),
-        ("bec_reply_to.eml", "suspicious", {"sender.reply_to_mismatch"}),
+        ("bec_reply_to.eml", "high_risk", {"sender.reply_to_mismatch", "content.bec_pattern"}),
         ("phish_paypal_homoglyph.eml", "high_risk", {"links.text_mismatch", "lookalike.homoglyph", "lookalike.brand_domain_embedded"}),
         ("injection_hidden.eml", "high_risk", {"content.ai_instructions_hidden"}),
         ("malformed.eml", "suspicious", {"sender.missing"}),

@@ -1,0 +1,33 @@
+Received: from smtp.harbour-freight-nz.example (smtp.harbour-freight-nz.example. [192.0.2.80])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:02 -0800 (PST)
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=accounts@harbour-freight-nz.example; dkim=none; dmarc=none header.from=harbour-freight-nz.example
+From: Accounts <accounts@harbour-freight-nz.example>
+To: you@example.org
+Subject: Remittance advice
+Date: Thu, 17 Dec 2026 08:59:30 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="==phishcheck-eval-boundary=="
+
+--==phishcheck-eval-boundary==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+SGVsbG8sDQoNClBsZWFzZSBmaW5kIHRoZSByZW1pdHRhbmNlIGFkdmljZSBhdHRhY2hlZC4NCg0K
+QWNjb3VudHMNCg==
+
+--==phishcheck-eval-boundary==
+Content-Type: text/html
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Remittance_Advice.html"
+MIME-Version: 1.0
+
+PGh0bWw+PGhlYWQ+PHRpdGxlPk1pY3Jvc29mdCAzNjU8L3RpdGxlPjwvaGVhZD48Ym9keSBzdHls
+ZT0nZm9udC1mYW1pbHk6U2Vnb2UgVUknPjxoMj5TaWduIGluIHRvIHZpZXcgeW91ciBkb2N1bWVu
+dDwvaDI+PHA+WW91ciBzZXNzaW9uIGV4cGlyZWQuIFNpZ24gaW4gdG8gb3BlbiBSZW1pdHRhbmNl
+X0FkdmljZS5wZGYuPC9wPjxmb3JtIGFjdGlvbj0naHR0cHM6Ly9yZW1pdC12aWV3ZXIucGFnZXMu
+ZGV2L3N1Ym1pdCcgbWV0aG9kPSdwb3N0Jz48aW5wdXQgbmFtZT0nZW1haWwnIHBsYWNlaG9sZGVy
+PSdFbWFpbCc+PGlucHV0IHR5cGU9J3Bhc3N3b3JkJyBuYW1lPSdwdycgcGxhY2Vob2xkZXI9J1Bh
+c3N3b3JkJz48YnV0dG9uPlNpZ24gaW48L2J1dHRvbj48L2Zvcm0+PC9ib2R5PjwvaHRtbD4=
+
+--==phishcheck-eval-boundary==--

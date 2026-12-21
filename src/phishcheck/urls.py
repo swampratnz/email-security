@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .domains import host_matches, is_link_wrapper, normalise_host
+from .attachment_content import attachment_links
 from .parse import ParsedEmail
 
 _TEXT_URL = re.compile(r"(?:https?://|www\.)[^\s<>\"'()\[\]{}]+", re.I)
@@ -139,4 +140,8 @@ def collect(email: ParsedEmail) -> tuple[list[FoundUrl], bool]:
     for body in (email.text_body, email.html.visible_text, email.html.hidden_text):
         for m in _TEXT_URL.finditer(body or ""):
             add(m.group(0).rstrip(_TRAILING_PUNCT), "text")
+    # Links inside HTML, SVG and PDF attachments get the same checks.
+    for item in attachment_links(email):
+        for href, text in item.links:
+            add(href, "attachment", text)
     return found, truncated

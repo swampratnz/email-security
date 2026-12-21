@@ -231,3 +231,53 @@ def test_display_name_showing_a_brand_address_is_high():
     f = next(f for f in r.findings if f.id == "sender.brand_impersonation")
     assert f.severity.label == "high" and "free personal" not in f.detail
     assert r.level == "high_risk"
+
+
+# --- Requests for money and credentials (second review) -----------------------------------
+
+def test_ceo_gift_card_fraud_from_webmail():
+    raw = make_message(from_="Sarah Chen (CEO) <sarah.chen.office@gmail.com>",
+                       text="Are you at your desk? I need you to buy six Apple gift cards for a client today. "
+                            "Keep this between us for now.")
+    r = analyze(raw)
+    assert {"sender.exec_from_webmail", "content.money_request", "content.secrecy", "content.bec_pattern"} <= ids(r)
+    assert r.level == "high_risk"
+
+
+@pytest.mark.parametrize("text", [
+    "Please confirm your card number and CVV to keep your account open.",
+    "Reply with your online banking password so we can verify you.",
+])
+def test_credential_requests(text):
+    r = analyze(make_message(text=text))
+    assert "content.credential_request" in ids(r) and r.level != "no_red_flags_found"
+
+
+@pytest.mark.parametrize("text", [
+    "Never share your password or one-time codes with anyone, including us.",
+    "Your security code is 482913. Enter the security code to finish signing in.",
+    "Enter your one-time code on the sign-in page.",
+    "We will never ask you to confirm your card number by email.",
+])
+def test_advice_and_sign_in_codes_are_not_credential_requests(text):
+    assert "content.credential_request" not in ids(analyze(make_message(text=text)))
+
+
+def test_payroll_newsletter_is_not_bec():
+    # A gift-card mention from an ordinary company address isn't the fraud pattern.
+    r = analyze(make_message(from_="Payroll Team <payroll@company.example>",
+                             text="Reminder: the staff gift card scheme closes Friday."))
+    assert "content.bec_pattern" not in ids(r)
+
+
+def test_forms_for_payment_details_are_high():
+    raw = make_message(text=None, html='<p>Our remittance details changed. Please update your details here: '
+                                       '<a href="https://docs.google.com/forms/d/e/1FAIp/viewform">Update details</a></p>')
+    f = next(f for f in analyze(raw).findings if f.id == "links.free_hosting")
+    assert f.severity.label == "high"
+
+
+def test_corroborated_high_finding_is_high_risk():
+    raw = make_message(from_="Microsoft 365 <alerts@m365-notices.example>", text=None,
+                       html='<a href="https://login.microsoftonline.com.auth-keep.app/">Sign in</a>')
+    assert analyze(raw).level == "high_risk"

@@ -1,0 +1,16 @@
+Received: from mail-sor-f41.google.com (mail-sor-f41.google.com. [209.85.220.41])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:02 -0800 (PST)
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=sarah.chen.office@gmail.com; dkim=pass header.i=@gmail.com; dmarc=pass (p=NONE sp=QUARANTINE dis=NONE) header.from=gmail.com
+From: Sarah Chen (CEO) <sarah.chen.office@gmail.com>
+To: pat@contoso.co.nz
+Subject: Quick task
+Date: Thu, 17 Dec 2026 08:59:20 +0000
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+Pat, are you at your desk? I need you to buy six Apple gift cards ($200 each) for a client thank-you today. Scratch the backs and send me photos of the codes. Keep this between us for now, it's a surprise.
+
+Sarah
+Sent from my iPhone

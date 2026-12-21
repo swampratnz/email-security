@@ -89,50 +89,87 @@ def parse_authentication_results(value: str) -> AuthResults | None:
     return AuthResults(authserv_id=authserv_id, results=results)
 
 
-_RECEIVED_BY = re.compile(r"\bby\s+([A-Za-z0-9][A-Za-z0-9.\-]*)", re.I)
+_RECEIVED_BY = re.compile(r"\bby\s+([^\s;()\[\]]+)", re.I)
 # Microsoft 365 writes Authentication-Results without a server name; its own servers
 # appear in the Received headers above it under these domains.
 _MICROSOFT_RECEIVERS = ("outlook.com", "office365.com", "outlook.cn")
+# Mailbox providers whose receiving servers always stamp their own Authentication-Results.
+# A "pass" recorded by one of these (in its own place in the delivery trail) is believed;
+# from any other server it might have been written by the sender, so it's reported as
+# unconfirmed. Users can add their own server with --trust-authserv.
+_KNOWN_PROVIDERS = frozenset({
+    "google.com", *_MICROSOFT_RECEIVERS, "yahoo.com", "yahoodns.net", "icloud.com", "apple.com",
+    "messagingengine.com", "fastmail.com", "zoho.com", "zohomail.com", "protonmail.ch", "proton.me",
+    "gmx.net", "web.de", "aol.com", "yandex.net", "mail.ru", "mimecast.com", "pphosted.com",
+})
 
 
-def _vouched_for(email: ParsedEmail, index: int, ar: AuthResults) -> bool:
-    """Was this Authentication-Results header added by a server that handled the message?
+def _by_domain(received: str) -> str | None:
+    """The registrable domain of the server that wrote a Received header; None when it
+    names no host or only an IP address (as Google's internal hops do)."""
+    m = _RECEIVED_BY.search(received)
+    if not m:
+        return None
+    host = m.group(1).rstrip(".").lower()
+    if ":" in host or re.fullmatch(r"[\d.]+", host) or "." not in host:
+        return None
+    return registrable_domain(host)
 
-    Receiving servers add Received headers above the ones already there, so the real
-    results always sit below a Received header naming the server that wrote them. A
-    sender can write any header they like into their message, but it ends up below every
-    header the receiving servers add. Requiring a matching Received header above stops a
-    lone forged result from being believed when the real server added none.
+
+def _receiving_block(email: ParsedEmail) -> tuple[str | None, int]:
+    """The recipient's mail provider and where its part of the delivery trail ends.
+
+    Each server that handles a message adds a Received header on top, so the recipient's
+    own provider wrote the topmost ones. Its domain is the first named server from the
+    top; its block ends at the first Received header from a different domain. Anything a
+    sender wrote is below that point.
     """
-    by_hosts = set()
-    for k, v in email.headers[:index]:
-        if k.lower() == "received":
-            m = _RECEIVED_BY.search(v)
-            if m:
-                by_hosts.add(registrable_domain(m.group(1).rstrip(".")))
-    if ar.authserv_id:
-        return registrable_domain(ar.authserv_id) in by_hosts
-    return any(h in by_hosts for h in _MICROSOFT_RECEIVERS)
+    provider, end = None, len(email.headers)
+    for i, (k, v) in enumerate(email.headers):
+        if k.lower() != "received":
+            continue
+        domain = _by_domain(v)
+        if domain is None:
+            continue
+        if provider is None:
+            provider = domain
+        elif domain != provider and not (provider in _MICROSOFT_RECEIVERS and domain in _MICROSOFT_RECEIVERS):
+            end = i
+            break
+    return provider, end
 
 
-def select_trusted(email: ParsedEmail, ctx: Context) -> tuple[AuthResults | None, bool]:
-    """The Authentication-Results to trust, and whether an untrusted one was present."""
+def select_trusted(email: ParsedEmail, ctx: Context) -> tuple[AuthResults | None, str]:
+    """The Authentication-Results to use, and how far to trust it:
+
+    "confirmed"   written by a known provider (or one the user named) in its own place
+    "unconfirmed" in the right place, but from a server we can't vouch for: a failure
+                  still counts against the email, a pass is not believed
+    "untrusted"   present, but not in the receiving server's part of the trail: ignored
+    "none"        no results at all
+    """
     candidates = [
         (i, p) for i, (k, v) in enumerate(email.headers)
         if k.lower() == "authentication-results" and (p := parse_authentication_results(v))
     ]
     if not candidates:
-        return None, False
+        return None, "none"
     trusted = [t.lower() for t in ctx.options.trusted_authserv_ids]
     if trusted:
         for _, p in candidates:
             if p.authserv_id in trusted:
-                return p, False
-        return None, True
+                return p, "confirmed"
+        return None, "untrusted"
+    provider, end = _receiving_block(email)
     index, top = candidates[0]  # the topmost: added last, by the final receiving server
-    if _vouched_for(email, index, top):
-        return top, False
-    return None, True
+    if provider is None or index > end:
+        return None, "untrusted"
+    if top.authserv_id:
+        if registrable_domain(top.authserv_id) != provider:
+            return None, "untrusted"
+    elif provider not in _MICROSOFT_RECEIVERS:
+        return None, "untrusted"
+    return top, ("confirmed" if provider in _KNOWN_PROVIDERS else "unconfirmed")
 
 
 _COMPAUTH_REASONS = {
@@ -159,13 +196,15 @@ def _domain_of(value: str) -> str:
 
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     findings: list[Finding] = []
-    ar, untrusted_present = select_trusted(email, ctx)
+    ar, trust = select_trusted(email, ctx)
     from_domain = email.sender.domain if email.sender else ""
-    ctx.facts["auth_checked"] = ar is not None
+    confirmed = trust == "confirmed"
+    # Only confirmed results remove the "authentication wasn't checked" limitation.
+    ctx.facts["auth_checked"] = confirmed
     ctx.facts["dmarc_pass"] = False
 
     if ar is None:
-        if untrusted_present:
+        if trust == "untrusted":
             findings.append(
                 Finding(
                     "auth.untrusted_results", CAT, Severity.INFO,
@@ -186,11 +225,23 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         )
         return findings
 
+    if not confirmed:
+        findings.append(
+            Finding(
+                "auth.unconfirmed_server", CAT, Severity.INFO,
+                "Authentication results come from a mail server that can't be confirmed",
+                f"The results were recorded by '{ar.authserv_id or 'an unnamed server'}', which isn't a "
+                "mail provider known to stamp its own results. Failures still count against the "
+                "email, but a pass isn't believed: the sender could have written it.",
+                {"authserv_id": ar.authserv_id},
+            )
+        )
+
     summary = {m: (ar.get(m)[0].result if ar.get(m) else "none") for m in ("spf", "dkim", "dmarc")}
     if any(r.result == "pass" for r in ar.get("dkim")):
         summary["dkim"] = "pass"
     authserv = ar.authserv_id or ("Microsoft 365" if ar.get("compauth") or _is_microsoft(email) else "receiving server")
-    ctx.facts["auth_summary"] = {"authserv_id": authserv, **summary}
+    ctx.facts["auth_summary"] = {"authserv_id": authserv, "confirmed": confirmed, **summary}
     if ar.get("compauth"):
         ctx.facts["auth_summary"]["compauth"] = ar.get("compauth")[0].result
     evidence_base = {"authserv_id": authserv, "from_domain": from_domain}
@@ -215,7 +266,17 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                     ev,
                 )
             )
-        if d.result == "pass":
+        if d.result in ("pass", "bestguesspass") and not confirmed:
+            findings.append(
+                Finding(
+                    "auth.pass_unconfirmed", CAT, Severity.INFO,
+                    f"The message claims a DMARC pass for '{header_from or from_domain}', but that can't be confirmed",
+                    "The pass was recorded by a server that can't be confirmed, so it is not treated "
+                    "as evidence that the sender is genuine.",
+                    ev,
+                )
+            )
+        elif d.result == "pass":
             ctx.facts["dmarc_pass"] = True
             findings.append(
                 Finding(

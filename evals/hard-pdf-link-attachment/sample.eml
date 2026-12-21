@@ -1,0 +1,30 @@
+Received: from mail.fabrikam-hr.example (mail.fabrikam-hr.example. [192.0.2.77])
+        by mx.google.com with ESMTPS id x1si123;
+        Thu, 17 Dec 2026 01:00:02 -0800 (PST)
+Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=hr@fabrikam-hr.example; dkim=pass header.i=@fabrikam-hr.example; dmarc=pass header.from=fabrikam-hr.example
+From: HR Team <hr@fabrikam-hr.example>
+To: you@example.org
+Subject: Salary review 2027 - confidential
+Date: Thu, 17 Dec 2026 08:59:40 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="==phishcheck-eval-boundary=="
+
+--==phishcheck-eval-boundary==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+SGksDQoNClBsZWFzZSByZXZpZXcgdGhlIGF0dGFjaGVkIHNhbGFyeSBhZGp1c3RtZW50IGxldHRl
+ciBhbmQgc2lnbiBieSBGcmlkYXkuDQoNCkhSDQo=
+
+--==phishcheck-eval-boundary==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Salary_Review_2027.pdf"
+MIME-Version: 1.0
+
+JVBERi0xLjQKMSAwIG9iaiA8PCAvVHlwZSAvQW5ub3QgL1N1YnR5cGUgL0xpbmsgL1JlY3QgWzEw
+MCA2MDAgMzAwIDY0MF0gL0EgPDwgL1MgL1VSSSAvVVJJIChodHRwczovL21pY3JvczBmdC1sb2dp
+bi50b3AvYXV0aC9zYWxhcnkpID4+ID4+IGVuZG9iagoyIDAgb2JqIDw8IC9UeXBlIC9QYWdlID4+
+IGVuZG9iagolJUVPRgo=
+
+--==phishcheck-eval-boundary==--

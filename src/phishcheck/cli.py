@@ -31,6 +31,15 @@ def _read(path: str) -> bytes:
     return data
 
 
+def _input_list(path: str) -> list[str]:
+    """A JSON list of message file paths. Lets Claude pass a path whose name came from the
+    email (Gmail names downloads after the subject) without putting it on a command line."""
+    items = _load_json(path)
+    if isinstance(items, dict):
+        items = items.get("files", [])
+    return [str(x) for x in items if isinstance(x, str) and x] if isinstance(items, list) else []
+
+
 def _attachment_list(path: str) -> list[tuple[Path, str]]:
     """A JSON list of {"path": ..., "name": ...}: lets attachment names chosen by the
     sender reach the analyzer without ever appearing on a command line."""
@@ -88,6 +97,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("files", nargs="*", help="Message files (.eml or Outlook .msg), pasted "
                    "headers or source, or - for stdin. Gmail: Download message. Outlook: save as .msg.")
+    p.add_argument("--input-list", metavar="FILE",
+                   help="JSON list of message file paths. Use instead of naming files when a "
+                   "path may contain characters from the email.")
     p.add_argument("--connector-json", metavar="FILE",
                    help="A message as returned by Claude's Gmail or Microsoft 365 connector (JSON).")
     p.add_argument("--headers", metavar="FILE",
@@ -113,9 +125,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--version", action="version", version=f"phishcheck {__version__}")
     args = p.parse_args(argv)
 
+    if args.input_list:
+        try:
+            args.files = list(args.files) + _input_list(args.input_list)
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+            print(f"phishcheck: {exc}", file=sys.stderr)
+            return 2
     modes = sum(bool(x) for x in (args.files, args.connector_json, args.triage))
     if modes != 1:
-        p.error("give message files, or --connector-json, or --triage (exactly one)")
+        p.error("give message files (or --input-list), or --connector-json, or --triage (exactly one)")
     if (args.headers or args.attachment or args.attachment_list) and not args.connector_json:
         p.error("--headers, --attachment and --attachment-list go with --connector-json")
 
@@ -139,9 +157,10 @@ def main(argv: list[str] | None = None) -> int:
             files: list = [Path(a) for a in args.attachment]
             if args.attachment_list:
                 files += _attachment_list(args.attachment_list)
-            raw = compose(message, headers, files)
+            notes: list[str] = []
+            raw = compose(message, headers, files, notes=notes)
             source = "connector_with_headers" if headers else "connector"
-            reports.append((args.connector_json, analyze(raw, options, excerpt_chars=args.excerpt, source=source)))
+            reports.append((args.connector_json, analyze(raw, options, excerpt_chars=args.excerpt, source=source, notes=notes)))
         else:
             for path in args.files:
                 reports.append((path, analyze(_read(path), options, excerpt_chars=args.excerpt)))

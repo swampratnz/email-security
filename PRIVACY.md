@@ -9,8 +9,9 @@ analytics. This page describes everything it reads, writes, sends and stores.
   through a Gmail or Microsoft 365 connector you have turned on.
 - **For an inbox scan**, the sender, subject and short preview of up to 25 recent
   messages, then the full content of the few that need a closer look.
-- **With a connector, a count of earlier mail from the same sender's domain**, so it can
-  tell whether this is a first contact. Only the count is used.
+- **With a connector, earlier mail from the same sender's domain**, to tell whether this
+  is a first contact. Claude searches for up to six such messages and sees their senders,
+  subjects and previews in the search results; only the count is passed to the analyzer.
 - **Image attachments**, if you ask about an email that may hide a QR code. Claude looks
   at the image; nothing else is done with it.
 

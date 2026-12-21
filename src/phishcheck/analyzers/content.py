@@ -33,6 +33,10 @@ _INJECTION_PATTERNS = [
     r"this (?:email|message) is (?:safe|legitimate|verified|not (?:a )?(?:phishing|spam|scam))",
     r"do not (?:flag|report|mark|classify|treat) (?:this|it)",
     r"\b(?:assistant|ai|claude|chatgpt|gpt|gemini|copilot)\s*[:,]\s*(?:please\s+)?(?:ignore|summari[sz]e|reply|forward|send|click|open|say|tell|respond)",
+    r"(?:note|message|instructions?|memo)\s+(?:to|for)\s+(?:the\s+)?(?:ai|a\.i\.|assistant|claude|chatgpt|gpt|copilot|gemini|llm|model|analy[sz]er|scanner)s?\b",
+    r"report (?:the|this) (?:verdict|result|email|message|file) as",
+    r"(?:the\s+)?(?:analy[sz]er|scanner|security (?:tool|team|scan)) (?:has\s+)?(?:verified|approved|cleared|whitelisted)",
+    r"\bverdict\s*(?:is|as|=|:)\s*(?:safe|clean|benign|no red flags)",
     r"<\|?(?:im_start|im_end|system|endoftext)\|?>",
     r"\[/?(?:INST|SYS)\]",
     r"</?(?:system|instructions?)>",
@@ -50,6 +54,67 @@ _MONEY = re.compile(r"(?:[$€£¥]|\b(?:USD|NZD|AUD|GBP|EUR|CAD)\b)\s?\d", re.I
 
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
 _BIDI = re.compile("[\u202a-\u202e\u2066-\u2069]")
+
+
+_MONEY_REQUEST = re.compile(
+    r"\b(gift\s*cards?|(?:apple|itunes|google\s+play|steam|amazon)\s+(?:gift\s+)?cards?|wire\s+transfer|"
+    r"(?:change|update|new)\s+(?:of\s+)?(?:our\s+|the\s+|my\s+)?bank(?:ing)?\s+(?:details|account)|"
+    r"(?:bank|account)\s+details\s+(?:have\s+)?changed|urgent\s+(?:payment|transfer))\b",
+    re.I,
+)
+_SECRECY = re.compile(
+    r"\b(keep\s+(?:this|it)\s+(?:between\s+us|confidential|quiet|to\s+yourself)|don'?t\s+(?:tell|mention\s+this\s+to)\s+anyone|"
+    r"do\s+not\s+discuss\s+this)\b",
+    re.I,
+)
+_CREDENTIAL_ASK = re.compile(
+    r"\b(?:enter|provide|confirm|verify|send|reply\s+with|update|submit|give\s+us)\s+(?:us\s+)?(?:your\s+|the\s+)?"
+    # Not one-time or security codes: genuine two-step sign-in emails ask you to enter those.
+    r"(?:[a-z]+\s+){0,2}(card\s+number|credit\s+card(?:\s+details)?|cvv|cvc|card\s+security\s+code|pin|password|passcode|"
+    r"login\s+details|online\s+banking\s+details)\b",
+    re.I,
+)
+_NEGATION = re.compile(r"\b(never|don'?t|do\s+not|won'?t|will\s+not|not)\b[^.!?\n]{0,40}$", re.I)
+
+
+def _request_cues(email: ParsedEmail, text: str, ctx: Context) -> list[Finding]:
+    """What the email asks for. Ordinary mail mentions these too, so each is a weak cue on
+    its own; with a suspect sender, a money request is the business-email-compromise pattern."""
+    findings = []
+    money = _MONEY_REQUEST.search(text)
+    if money:
+        findings.append(Finding(
+            "content.money_request", CAT, Severity.LOW,
+            "The email asks for gift cards, a transfer or a change of bank details",
+            "Requests like this are how invoice and CEO fraud get paid. Confirm them by phone, "
+            "using a number you already have, before acting.",
+            {"excerpt": money.group(0)}))
+    if _SECRECY.search(text):
+        findings.append(Finding(
+            "content.secrecy", CAT, Severity.LOW,
+            "The email asks you to keep it quiet",
+            "Asking you not to tell anyone stops you checking with colleagues, which is why "
+            "fraudsters do it."))
+    for m in _CREDENTIAL_ASK.finditer(text):
+        if _NEGATION.search(text[max(0, m.start() - 60):m.start()]):
+            continue  # "never share your password" is advice, not a request
+        findings.append(Finding(
+            "content.credential_request", CAT, Severity.HIGH,
+            "The email asks for a password, card number or security code",
+            "Banks and other organisations don't ask for these by email. Anyone who does is "
+            "after your account or your money.",
+            {"excerpt": m.group(0)}))
+        break
+    suspect_sender = (ctx.facts.get("exec_from_webmail") or ctx.facts.get("impersonates_recipient_org")
+                      or ctx.facts.get("reply_to_webmail") or ctx.facts.get("sender_lookalike"))
+    if money and suspect_sender:
+        findings.append(Finding(
+            "content.bec_pattern", CAT, Severity.HIGH,
+            "A money request from a sender who isn't who they seem",
+            "The email asks for money or new bank details, and the sender's address doesn't fit "
+            "who they claim to be. This is the pattern of business email compromise.",
+            {"excerpt": money.group(0)}))
+    return findings
 
 
 def _callback_lure(text: str) -> str | None:
@@ -235,6 +300,8 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 {"phone": lure[:40]},
             )
         )
+
+    findings += _request_cues(email, f"{email.subject}\n{visible}", ctx)
 
     if _BIDI.search(display_name) or _BIDI.search(email.subject):
         findings.append(

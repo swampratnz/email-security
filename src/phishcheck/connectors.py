@@ -180,6 +180,7 @@ def compose(
     message: dict,
     headers: str | None = None,
     attachment_files: list[Path | tuple[Path, str]] | None = None,
+    notes: list[str] | None = None,
 ) -> bytes:
     """Build an RFC 5322 message from connector JSON (and optional headers / files)."""
     raw = _raw_message(message)
@@ -212,34 +213,78 @@ def compose(
 
     b_head, _, b_rest = body.as_bytes().partition(b"\n\n")
 
+    json_lines = _headers_from_json(message, display_names)
     if headers and headers.strip():
         decoded = decode_base64_message(headers)
+        truncated = False
         if decoded is not None:
-            headers = header_block(decoded)
+            text = decoded.decode("utf-8", "surrogateescape").replace("\r\n", "\n")
+            truncated = "\n\n" not in text
+            headers = text.split("\n\n", 1)[0]
+        if truncated:
+            # The copy stopped mid-way through the headers: its last header may be cut
+            # short (a cut-off "From:" could even name the wrong sender), so drop it.
+            headers = _drop_last_header(headers)
+            if notes is not None:
+                notes.append("The headers supplied were cut short, so headers after the cut "
+                             "(and anything only they show) weren't checked.")
         top = strip_content_headers(headers)
+        # Fill in what the supplied headers lack (for example From, if the copy stopped
+        # before it) from the connector's own fields.
+        present = {line.split(":", 1)[0].strip().lower() for line in top.split("\n") if line and line[0] not in " \t"}
+        missing = [line for line in json_lines if line.split(":", 1)[0].lower() not in present]
+        if missing:
+            top = "\n".join([top, *missing]) if top else "\n".join(missing)
     else:
-        lines = []
-        sender = _addresses(_first(message, "from", "sender"), display_names)
-        if sender:
-            lines.append("From: " + _fmt(sender[:1]))
-        for field, keys in (("To", ("toRecipients", "to")), ("Cc", ("ccRecipients", "cc"))):
-            addrs = _addresses(_first(message, *keys), display_names)
-            if addrs:
-                lines.append(f"{field}: {_fmt(addrs)}")
-        reply_to = _addresses(_first(message, "replyTo", "reply_to"), display_names)
-        if reply_to:
-            lines.append("Reply-To: " + _fmt(reply_to))
-        for field, keys in (
-            ("Subject", ("subject",)),
-            ("Date", ("date", "receivedDateTime", "sentDateTime")),
-            ("Message-ID", ("internetMessageId", "messageId", "rfc822MessageId")),
-        ):
-            v = _first(message, *keys)
-            if v:
-                lines.append(f"{field}: {v}")
-        top = "\n".join(re.sub(r"[\r\n]+", " ", line) for line in lines)
+        top = "\n".join(json_lines)
 
     return top.encode("utf-8", "surrogateescape") + b"\n" + b_head + b"\n\n" + b_rest
+
+
+def _headers_from_json(message: dict, display_names: dict) -> list[str]:
+    """From, To, Cc, Reply-To, Subject, Date and Message-ID from connector fields."""
+    lines = []
+    sender = _addresses(_first(message, "from", "sender"), display_names)
+    if sender:
+        lines.append("From: " + _fmt(sender[:1]))
+    for field, keys in (("To", ("toRecipients", "to")), ("Cc", ("ccRecipients", "cc"))):
+        addrs = _addresses(_first(message, *keys), display_names)
+        if addrs:
+            lines.append(f"{field}: {_fmt(addrs)}")
+    reply_to = _addresses(_first(message, "replyTo", "reply_to"), display_names)
+    if reply_to:
+        lines.append("Reply-To: " + _fmt(reply_to))
+    for field, keys in (
+        ("Subject", ("subject",)),
+        ("Date", ("date", "receivedDateTime", "sentDateTime")),
+        ("Message-ID", ("internetMessageId", "messageId", "rfc822MessageId")),
+    ):
+        v = _first(message, *keys)
+        if v:
+            lines.append(f"{field}: {v}")
+    return [re.sub(r"[\r\n]+", " ", line) for line in lines]
+
+
+def _drop_last_header(headers: str) -> str:
+    """Remove the final header (with its folded continuation lines)."""
+    lines = headers.rstrip("\n").split("\n")
+    while lines and lines[-1][:1] in (" ", "\t"):
+        lines.pop()
+    if lines:
+        lines.pop()
+    return "\n".join(lines)
+
+
+MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
+
+
+def _read_capped(path: Path) -> bytes:
+    """Read an attachment file, refusing anything implausibly large (or endless)."""
+    with open(path, "rb") as f:
+        data = f.read(MAX_ATTACHMENT_BYTES + 1)
+    if len(data) > MAX_ATTACHMENT_BYTES:
+        raise OSError(f"{path}: attachment too large (over {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB)")
+    return data
 
 
 def _add_attachment(body: EmailMessage, name: str, ctype: str, path: Path | None) -> None:
@@ -248,7 +293,7 @@ def _add_attachment(body: EmailMessage, name: str, ctype: str, path: Path | None
     maintype, subtype = ctype.lower().split("/")
     if maintype in ("multipart", "message", "text"):
         maintype, subtype = "application", "octet-stream"
-    data = path.read_bytes() if path else b""
+    data = _read_capped(path) if path else b""
     body.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
     if path is None:
         body.get_payload()[-1][PLACEHOLDER_HEADER] = "not-downloaded"

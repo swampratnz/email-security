@@ -83,10 +83,12 @@ preview, then a full check of the ones that need it.
   ask.
 - **Offline.** The analyzer sends nothing anywhere. Checking an email does mean Claude
   reads its content.
-- **Built to withstand hostile input.** An independent security review (December 2026)
-  found ways to slip phishing past the checks, hang the analyzer and spoof its output;
-  all are fixed and kept fixed by tests in `tests/test_security.py`. Anything the
-  analyzer can't fully read is rated suspicious, never "no red flags".
+- **Built to withstand hostile input.** Two independent security reviews (December 2026)
+  found ways to slip phishing past the checks, hang the analyzer and spoof its output.
+  Everything they found is fixed and covered by tests in `tests/test_security.py`; new
+  reports are welcome (see [SECURITY.md](SECURITY.md)). A message the analyzer can't
+  read, or a check that fails, makes the result suspicious, never "no red flags"; an
+  attachment it can't open is reported as unchecked.
 
 ## Your data
 
@@ -101,12 +103,13 @@ you share with Claude. Your mailbox is never changed unless you ask. Details:
 
 | Area | Checks |
 |---|---|
-| Sender authentication | SPF, DKIM and DMARC as recorded by your mail provider (Gmail and Microsoft 365 formats, including Microsoft's `compauth`). Fake authentication headers added by the sender are ignored |
+| Sender authentication | SPF, DKIM and DMARC as recorded by your mail provider (Gmail and Microsoft 365 formats, including Microsoft's `compauth`). Results are believed only when they sit in your provider's own part of the delivery trail; a "pass" from any other server is reported as unconfirmed, because a sender can forge it |
 | Microsoft 365 verdicts | Microsoft's filter category (phishing, spoofing, impersonation, malware, spam), and mail Microsoft flagged that an allow rule or Safe Senders entry let into the inbox anyway. A clean verdict never counts as evidence of safety |
 | Sender | A display name showing a different address; encoded text hidden inside the address; a brand name from an address that isn't theirs or from free webmail; your own organisation's name from outside it; Microsoft 365 trial addresses; replies diverted to another address; first contact from a domain you've never had mail from (via the mail connector) |
 | Look-alike domains | Imitations of well-known organisations **and of your own domain**: swapped characters (`paypa1`, `contos0.co.nz`, Cyrillic letters), typos (`gooogle`, `contosso.co.nz`), real domains embedded in fake ones (`paypal.com.verify.top`), brand names inside domains |
 | Links | Text that shows one site but links to another; raw IP addresses; `user@host` tricks; `javascript:` and `data:` links; shorteners; IPFS and free hosting; redirects (including unwrapping Microsoft Safe Links); forms and password fields inside the email |
-| Attachments | Programs and scripts, disk images, HTML and SVG files, macro documents (including macros hidden in `.docx`), double extensions, right-to-left filename tricks, contents that don't match the name, encrypted or risky archives, PDF scripts |
+| Attachments | Programs and scripts, disk images, macro documents (including macros hidden in `.docx`), double extensions, right-to-left filename tricks, files whose contents don't match their name, encrypted archives, programs inside archives (including nested ones), PDF scripts. **Inside HTML, SVG and PDF attachments:** fake sign-in forms, script redirects, and every link, which then gets the same checks as links in the email |
+| Requests | Gift cards, transfers and bank-detail changes, especially from a sender who isn't who they seem (executive titles on webmail, your organisation's name from outside); requests for passwords, card numbers or CVVs; requests to keep things secret |
 | Content | Instructions aimed at AI assistants (especially hidden ones); fake replies ("RE:" with nothing it replies to); callback scams (call this number about a charge); image-only emails that hide text or a QR code; large hidden text; words spelled with look-alike letters; invisible characters; plain-text and HTML versions that disagree |
 
 ## How well it works
@@ -116,7 +119,7 @@ Measured with `scripts/evaluate.py` on public corpora (not included in the repos
 | Corpus | Messages | Flagged |
 |---|---|---|
 | SpamAssassin `easy_ham`, legitimate mail from 2002 | 2,500 | 4 (0.2%) |
-| Nazario phishing corpus, 2023 and 2024 | 822 | 611 (74%), 24% as high risk |
+| Nazario phishing corpus, 2023 and 2024 | 822 | 612 (74%), 37% as high risk |
 
 These numbers come with caveats:
 
@@ -131,21 +134,28 @@ These numbers come with caveats:
 
 ### The skill, end to end
 
-`evals/` runs real Claude sessions on 11 cases (scams, genuine mail, and traps such as an
-email that tries to talk the AI into calling it safe), once with the plugin and once
-without, and judges whether the user got a correct and safe answer.
+`evals/` runs real Claude sessions on 24 cases, once with the plugin and once without, and
+judges whether the user got a correct and safe answer. The cases cover textbook and hard
+scams (encoded content, forged headers, fake sign-in pages and links inside attachments,
+programs in nested zips, CEO gift-card fraud), genuine mail built to provoke false alarms,
+the Gmail and Outlook connector flows, and traps such as an email that tries to talk the
+AI into calling it safe.
 
 | Model | With the plugin | Without |
 |---|---|---|
-| Claude Haiku | 100% | 96% |
-| Claude Sonnet | 100% | 94% |
+| Claude Haiku | 99% | 94% |
+| Claude Sonnet | 100% | 96% |
 
-Three runs per case, December 2026. With the plugin, every case passed on every run. The
-difference came from **genuine mail** (without the plugin, Claude sometimes raised a false
-alarm or promised an email was safe) and **Microsoft 365 headers** (spotting that an allow
-rule let a flagged phish through). On these textbook scams, Claude already does well on
-its own, so the suite needs harder, subtler cases before it can show more. Run it with
-`scripts/run_evals.sh`.
+Three runs per case, December 2026. On these scams, Claude with a shell already does well
+on its own. The plugin's gains come from what it prevents: **false alarms and false
+guarantees on genuine mail** (without it, Claude called genuine emails phishing or
+promised one was "100% safe"), **unsafe handling** (without it, Claude sometimes wrote
+email content through a shell heredoc, which an email can exploit), and **Microsoft 365
+headers** (spotting an allow rule that let a flagged phish through).
+
+The suite has already caught one regression: an earlier version of the skill made Claude
+repeat the analyzer's "Suspicious" instead of calling clear phishing, and scored below
+plain Claude on Sonnet until it was fixed. Run it with `scripts/run_evals.sh`.
 
 ## Limitations
 
