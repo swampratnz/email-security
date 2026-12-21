@@ -48,7 +48,9 @@ in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Bel
 - Work in a new temporary folder, never directly in the user's project folder. Create
   it with `python3 -c "import tempfile; print(tempfile.mkdtemp(prefix='phishcheck-'))"`,
   which finds a writable location even in sandboxes, and use the path it prints. Below,
-  `$DIR` is that folder; always quote paths. When you've finished, delete it
+  `$DIR` is that folder; always quote paths. If your file-writing tool is refused there
+  (some sandboxes only allow writing in the current directory), use a new folder named
+  `.phishcheck-tmp` in the current directory instead. When you've finished, delete it
   (`rm -rf "$DIR"`): it holds a copy of the user's email.
 - Write email content (bodies, JSON, headers, base64) with your file-writing tool,
   **never through the shell**: no heredocs, `echo` or `printf`. A line in the content
@@ -61,9 +63,12 @@ complete check, because the headers hold the sender-authentication results.
 
 **A file or pasted text** (an `.eml`, Outlook `.msg`, or full source or headers pasted
 in the chat):
-- A file: never put its path on the command line (downloaded emails are often named
-  after their subject, which the sender wrote). With your file-writing tool, write
-  `"$DIR/input.json"` containing `["<the file's path>"]`, then run
+- A file whose path contains only letters, digits, spaces and `. _ - /`: run
+  `CHECK '<path>' --json --excerpt 1500`, with the path in single quotes.
+- A file whose path contains anything else (downloaded emails are often named after
+  their subject, which the sender wrote, and `$`, `` ` `` or `'` in it could run
+  commands): don't put the path on the command line. With your file-writing tool,
+  write `"$DIR/input.json"` containing `["<the file's path>"]`, then run
   `CHECK --input-list "$DIR/input.json" --json --excerpt 1500`.
 - Pasted text: write it, exactly as given, to `"$DIR/message.eml"`, then run
   `CHECK "$DIR/message.eml" --json --excerpt 1500`.
@@ -150,10 +155,16 @@ lower it. Label them as your judgement, separate from the analyzer's findings.
 
 ## Step 4: report
 
-Lead with the verdict and the reasons, in plain language, most important first.
+Lead with **your overall verdict**, in plain words, then the reasons, most important
+first. Your verdict combines the analyzer's findings with your reading of what the email
+wants. The analyzer's level is the lowest you can give, not the answer: in particular,
+if it found a fake or look-alike link, a sender pretending to be someone else, forged or
+failed authentication, or a dangerous attachment, **and** the email wants the reader to
+sign in, pay, change bank details, call a number, or open a link or attachment, say
+plainly that it's phishing (high risk), even if the analyzer only said "suspicious".
 Use this shape:
 
-> **Verdict: High risk / Suspicious / No red flags found**
+> **Verdict: High risk (this is phishing) / Suspicious / No red flags found**
 >
 > Why: two to five short points, each tied to evidence (e.g. "the link says paypal.com
 > but goes to paypal.com.account-verify.xyz").
