@@ -120,6 +120,24 @@ These numbers come with caveats:
 - **Most misses are plain-language lures with no technical tricks.** That's where Claude's
   reading of the content helps, and where a "no red flags" result is weakest.
 
+### The skill, end to end
+
+`evals/` runs real Claude sessions on 11 cases (scams, genuine mail, and traps such as an
+email that tries to talk the AI into calling it safe), once with the plugin and once
+without, and judges whether the user got a correct and safe answer.
+
+| Model | With the plugin | Without |
+|---|---|---|
+| Claude Haiku | 100% | 96% |
+| Claude Sonnet | 100% | 94% |
+
+Three runs per case, December 2026. With the plugin, every case passed on every run. The
+difference came from **genuine mail** (without the plugin, Claude sometimes raised a false
+alarm or promised an email was safe) and **Microsoft 365 headers** (spotting that an allow
+rule let a flagged phish through). On these textbook scams, Claude already does well on
+its own, so the suite needs harder, subtler cases before it can show more. Run it with
+`scripts/run_evals.sh`.
+
 ## Limitations
 
 - No network checks yet: domain age, reputation and malware databases aren't consulted.

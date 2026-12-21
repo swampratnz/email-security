@@ -18,6 +18,7 @@ Then ask Claude "is this email legit?" and attach, paste, or point at the email 
 - Reads `.eml`, Outlook `.msg`, pasted headers, and Claude's Gmail and Microsoft 365 connector output; quick inbox scans.
 - Never visits links or opens attachments (Claude may look at image attachments for QR codes); never calls an email "safe"; the analyzer's verdict is a floor Claude can raise but not lower.
 - Hardened after an independent security review: every finding fixed and covered by regression tests.
+- An end-to-end evaluation suite (`evals/`): real Claude sessions with and without the plugin. With the plugin, all 11 cases passed on every run on Haiku and Sonnet (96% and 94% without).
 
 ## Known limits
 

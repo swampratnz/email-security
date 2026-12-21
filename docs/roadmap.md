@@ -9,7 +9,6 @@ Each item says why it matters, with the evidence behind it where there is some.
 | # | Improvement | Why | Effort |
 |---|---|---|---|
 | 1.1 | **A modern legitimate-mail test set** | The only false-positive figure (0.1%) is from 2002 mail. The one modern newsletter checked exposed a false positive. Ideas: public newsletter archives that publish full source; synthetic mail generated from real templates of common senders (banks, couriers, SaaS); volunteers running `scripts/evaluate.py` locally and sharing only finding IDs, never content | M |
-| 1.2 | **Skill evaluation suite** (`claude plugin eval`) | Two manual runs show the skill resists a hidden injection and doesn't over-reassure. That's anecdote. Cases: injection variants, genuine mail, connector inputs, "is it safe?" phrasing, run against several models | M |
 | 1.3 | **Adversarial test set** | Research shows AI phishing detectors break on reworded, non-English and injected mail. Build variants of known phish (rewording, translation, fake auth headers, HTML/plain-text splits) and require the verdict never drops | M |
 | 1.4 | **Out-of-sample detection rate** | 73% was measured on the same corpus used to tune checks. Hold out a newer phishing set (e.g. 2025) before publishing a number | S |
 
@@ -61,12 +60,20 @@ Each item says why it matters, with the evidence behind it where there is some.
 - **QR codes and callback scams** (was 2.5): image-only emails and phone-a-number-about-a-
   charge lures are detected; the skill tells Claude to look at images for QR codes.
 
-Together these raised detection on the phishing corpus from 73.1% to 74.3%, with no
+- **Skill evaluation suite** (was 1.2): 11 cases in `evals/`, run with and without the
+  plugin. December 2026 results: 100% with the plugin on Haiku and Sonnet, against 96%
+  and 94% without. The gains were on genuine mail and Microsoft 365 headers. **Next:
+  harder cases** (subtle lures with no technical tells, connector-based flows with mocked
+  Gmail and Outlook tools, longer real-world emails) and an Opus run, because on
+  textbook scams Claude already does well without the plugin.
+
+The detection checks above raised detection on the phishing corpus from 73.1% to 74.3%, with no
 change in false positives (0.2%). A first version of the fake-reply check flagged 1.2%
 of legitimate mail; refining it to recognise mailing lists and Outlook threading fixed
 that.
 
 ## Suggested order
 
-1. **Trust before promotion:** 1.2 and 1.3, then 1.1 and 1.4, then publish the numbers.
+1. **Trust before promotion:** harder eval cases and 1.3, then 1.1 and 1.4, then publish
+   the numbers.
 2. **Then** 2.4 and 2.6, and decide on 3.2 using the measurement from 3.1.

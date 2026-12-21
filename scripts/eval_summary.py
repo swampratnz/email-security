@@ -39,7 +39,7 @@ def summarise(path: Path) -> str:
         totals["without"].append(wo)
         lines.append(f"| {case['name']} | {w:.0%} | {wo:.0%} | {', '.join(wf) or '-'} | {', '.join(wof) or '-'} |")
     mean = lambda xs: sum(xs) / len(xs) if xs else float("nan")  # noqa: E731
-    runs = data["cases"][0]["runsPerCase"] if data["cases"] else 0
+    runs = max((len(a) for c in data["cases"] for a in c["arms"].values()), default=0)
     lines += ["", f"**Mean score: {mean(totals['with']):.0%} with the plugin, {mean(totals['without']):.0%} without** "
               f"({len(data['cases'])} cases, {runs} run(s) each; cost ${data.get('costUsd', 0):.2f}"
               f"{', partial: cost ceiling hit' if data.get('partial') else ''}).", ""]
