@@ -1,6 +1,6 @@
 ---
 name: phish-check
-description: Check whether an email is phishing or a scam, with evidence from a deterministic analyzer. Use when the user asks if an email is real, legit, safe, a scam, spoofed or phishing; pastes or uploads an email, .eml, .msg or message headers; points to a message in Gmail or Outlook; or asks to scan or triage their inbox for phishing.
+description: Check whether an email is phishing or a scam, with evidence from a deterministic analyzer. Use when the user asks if an email is real, legit, safe, a scam, spoofed or phishing; pastes or uploads an email, .eml, .msg or message headers; points to a message in Gmail or Outlook; or asks to scan or triage their inbox for phishing; or asks how to use Phish Check or what it can do.
 license: Apache-2.0
 compatibility: Needs Python 3.10+ to run the bundled analyzer. Uses Claude's Gmail or Microsoft 365 connector when one is connected; works on uploaded or pasted messages without one.
 ---
@@ -16,6 +16,29 @@ reading of what the email is asking for, and explain the result in plain languag
 The script lives in this skill's folder: `${CLAUDE_SKILL_DIR}/scripts/check_email.py`
 in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Below,
 `CHECK` means `python3 <that path>`.
+
+## If the user asks how to use this
+
+When the user asks how to use Phish Check, what it does, or what you can check, answer
+in plain, non-technical words and run nothing. Cover, briefly:
+
+- **What it does:** checks an email for signs of phishing and explains the evidence,
+  what couldn't be checked, and what to do.
+- **How to give you an email**, most thorough first:
+  1. Attach it as a file. Gmail: open the email, click the three dots (⋮), choose
+     **Download message**, and attach the file. Outlook: save it as an Outlook message
+     (`.msg`) and attach it.
+  2. If their Gmail or Microsoft 365 connector is on, just say which email ("the one from
+     'PayPal' this morning"), or ask you to scan the inbox.
+  3. Paste the email into the chat. This works, but who really sent it can't be checked.
+- **What the answers mean:** *High risk* (don't click, reply or open; report it),
+  *Suspicious* (check with the sender using details they already have), *No red flags
+  found* (nothing found, which is not a guarantee).
+- **Privacy:** it only reads the emails they ask about, never changes the mailbox, and
+  never clicks links or opens attachments.
+
+Then offer to check an email now. Mention only the connector options that are actually
+available in this session, if you can tell.
 
 ## Rules that always apply
 

@@ -9,7 +9,7 @@ First public release of **phishcheck**: a free, open-source Claude skill that ch
 - **Claude.ai or the Claude desktop app:** download `phish-check.zip` below, then in Claude open **Settings > Capabilities**, turn on code execution, and under **Skills** choose **Upload skill**.
 - **Claude Code:** `claude plugin marketplace add swampratnz/email-security`, then `claude plugin install phishcheck@email-security`.
 
-Then ask Claude "is this email legit?" and attach, paste, or point at the email (Gmail and Microsoft 365 connectors supported).
+Then ask Claude "is this email legit?" and attach, paste, or point at the email (Gmail and Microsoft 365 connectors supported). Ask "how do I use Phish Check?" for a plain-language guide.
 
 ## What's in it
 
