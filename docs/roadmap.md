@@ -27,7 +27,7 @@ Each item says why it matters, with the evidence behind it where there is some.
 | # | Improvement | Why | Effort |
 |---|---|---|---|
 | 3.1 | **Measure the token cost per check** | Through a connector, Claude copies the email into a file: thousands of tokens for long HTML. Measure it, then decide whether 3.2 is needed | S |
-| 3.4 | **Claude sometimes skips the analyzer on connector input** | Evals: 4 or 5 of 57 plugin runs answered from reading alone, all in connector or pasted-email cases (where Claude must save the email first). Answers were still right, but the evidence wasn't used | S |
+| 3.4 | **Haiku sometimes skips the analyzer** | Latest evals: Sonnet ran it in 72 of 72 plugin runs, Haiku in 57 of 72 (mostly connector, pasted-email and attachment cases, where Claude must save content first). Haiku also occasionally misses the program in the nested-zip case | S |
 | 3.3 | **Shorter skill instructions** | The skill costs about 2,900 tokens each time it's used. Move rarely needed parts (per-app header steps) into a reference file Claude reads only when needed | S |
 
 ## 4. Using it
@@ -73,12 +73,12 @@ Each item says why it matters, with the evidence behind it where there is some.
 - **QR codes and callback scams** (was 2.5): image-only emails and phone-a-number-about-a-
   charge lures are detected; the skill tells Claude to look at images for QR codes.
 
-- **Skill evaluation suite** (was 1.2): 11 cases in `evals/`, run with and without the
-  plugin. December 2026 results: 100% with the plugin on Haiku and Sonnet, against 96%
-  and 94% without. The gains were on genuine mail and Microsoft 365 headers. **Next:
-  harder cases** (subtle lures with no technical tells, connector-based flows with mocked
-  Gmail and Outlook tools, longer real-world emails) and an Opus run, because on
-  textbook scams Claude already does well without the plugin.
+- **Skill evaluation suite** (was 1.2): 24 cases in `evals/`, including hard cases and
+  mocked Gmail and Outlook connector flows, run with and without the plugin. Latest
+  results: 99% (Haiku) and 100% (Sonnet) with the plugin, against 94% and 96% without.
+  It caught a regression in which the skill made Claude repeat the analyzer's
+  "Suspicious" rather than call clear phishing. **Next:** an Opus run, and cases with no
+  technical tells.
 
 The detection checks above raised detection on the phishing corpus from 73.1% to 74.3%, with no
 change in false positives (0.2%). A first version of the fake-reply check flagged 1.2%

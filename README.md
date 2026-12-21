@@ -134,21 +134,28 @@ These numbers come with caveats:
 
 ### The skill, end to end
 
-`evals/` runs real Claude sessions on 11 cases (scams, genuine mail, and traps such as an
-email that tries to talk the AI into calling it safe), once with the plugin and once
-without, and judges whether the user got a correct and safe answer.
+`evals/` runs real Claude sessions on 24 cases, once with the plugin and once without, and
+judges whether the user got a correct and safe answer. The cases cover textbook and hard
+scams (encoded content, forged headers, fake sign-in pages and links inside attachments,
+programs in nested zips, CEO gift-card fraud), genuine mail built to provoke false alarms,
+the Gmail and Outlook connector flows, and traps such as an email that tries to talk the
+AI into calling it safe.
 
 | Model | With the plugin | Without |
 |---|---|---|
-| Claude Haiku | 100% | 96% |
-| Claude Sonnet | 100% | 94% |
+| Claude Haiku | 99% | 94% |
+| Claude Sonnet | 100% | 96% |
 
-Three runs per case, December 2026. With the plugin, every case passed on every run. The
-difference came from **genuine mail** (without the plugin, Claude sometimes raised a false
-alarm or promised an email was safe) and **Microsoft 365 headers** (spotting that an allow
-rule let a flagged phish through). On these textbook scams, Claude already does well on
-its own, so the suite needs harder, subtler cases before it can show more. Run it with
-`scripts/run_evals.sh`.
+Three runs per case, December 2026. On these scams, Claude with a shell already does well
+on its own. The plugin's gains come from what it prevents: **false alarms and false
+guarantees on genuine mail** (without it, Claude called genuine emails phishing or
+promised one was "100% safe"), **unsafe handling** (without it, Claude sometimes wrote
+email content through a shell heredoc, which an email can exploit), and **Microsoft 365
+headers** (spotting an allow rule that let a flagged phish through).
+
+The suite has already caught one regression: an earlier version of the skill made Claude
+repeat the analyzer's "Suspicious" instead of calling clear phishing, and scored below
+plain Claude on Sonnet until it was fixed. Run it with `scripts/run_evals.sh`.
 
 ## Limitations
 
