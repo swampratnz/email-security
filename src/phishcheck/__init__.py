@@ -18,7 +18,8 @@ from .models import Finding, Severity  # noqa: E402
 from .parse import parse_message  # noqa: E402
 
 
-def analyze(raw: bytes | str, options: Options | None = None, excerpt_chars: int = 0, source: str | None = None):
+def analyze(raw: bytes | str, options: Options | None = None, excerpt_chars: int = 0, source: str | None = None,
+            notes: list[str] | None = None):
     """Analyse a raw RFC 5322 message (or .msg file) and return a Report.
 
     ``source`` describes where the message came from when the caller built it (for
@@ -30,6 +31,7 @@ def analyze(raw: bytes | str, options: Options | None = None, excerpt_chars: int
     findings = []
     try:
         email = parse_message(raw, source=source)
+        email.notes.extend(notes or [])
     except Exception as exc:  # noqa: BLE001 - fail closed, as below
         email = parse_message(b"", source=source)
         findings.append(Finding(

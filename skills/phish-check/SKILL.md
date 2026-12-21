@@ -50,7 +50,6 @@ in Claude Code; on claude.ai, use the path of this skill's `scripts` folder. Bel
   which finds a writable location even in sandboxes, and use the path it prints. Below,
   `$DIR` is that folder; always quote paths. When you've finished, delete it
   (`rm -rf "$DIR"`): it holds a copy of the user's email.
-- An uploaded file can be checked where it is: no copy needed.
 - Write email content (bodies, JSON, headers, base64) with your file-writing tool,
   **never through the shell**: no heredocs, `echo` or `printf`. A line in the content
   could end a heredoc and run commands.
@@ -61,18 +60,22 @@ Choose the best source available. Sources with the full original message give th
 complete check, because the headers hold the sender-authentication results.
 
 **A file or pasted text** (an `.eml`, Outlook `.msg`, or full source or headers pasted
-in the chat): use the uploaded file's path, quoted, or write pasted text to
-`"$DIR/message.eml"` without changing a byte; then run `CHECK "<file>" --json
---excerpt 1500`. Pasted text: write it exactly as given.
+in the chat):
+- A file: never put its path on the command line (downloaded emails are often named
+  after their subject, which the sender wrote). With your file-writing tool, write
+  `"$DIR/input.json"` containing `["<the file's path>"]`, then run
+  `CHECK --input-list "$DIR/input.json" --json --excerpt 1500`.
+- Pasted text: write it, exactly as given, to `"$DIR/message.eml"`, then run
+  `CHECK "$DIR/message.eml" --json --excerpt 1500`.
 
 **Gmail connector** (when the user points at a message in Gmail):
 1. Find it with `search_threads` / `get_thread`.
 2. Call `get_message` with `messageFormat: FULL_CONTENT` and save the JSON result to
    `"$DIR/message.json"` exactly as returned.
 3. Call `get_message` with `messageFormat: RAW`. Its `raw` value is the original message
-   in base64, headers first. Copy only its **first 8,000 characters** into `"$DIR/headers.b64"`:
+   in base64, headers first. Copy only its **first 12,000 characters** into `"$DIR/headers.b64"`:
    that holds the headers, and copying the whole value would cost many thousands of
-   tokens. (If `raw` is shorter than 8,000 characters, copy all of it.) If RAW is refused,
+   tokens. (If `raw` is shorter than 12,000 characters, copy all of it.) If RAW is refused,
    which happens for messages with attachments, skip this step.
 4. Run `CHECK --connector-json "$DIR/message.json" --headers "$DIR/headers.b64" --json --excerpt 1500`
    (leave out `--headers` if step 3 was skipped).

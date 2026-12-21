@@ -10,6 +10,11 @@ from ..parse import ParsedEmail
 from . import Context
 
 CAT = "sender"
+_EXEC_TITLE = re.compile(
+    r"\b(ceo|cfo|coo|cto|chief\s+\w+\s+officer|managing\s+director|president|chair(?:man|woman|person)?|"
+    r"founder|owner|director|head\s+of\s+\w+|payroll|accounts\s+(?:payable|receivable)|finance\s+(?:team|manager|director))\b",
+    re.I,
+)
 _EMAIL_IN_TEXT = re.compile(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+", re.UNICODE)
 
 
@@ -129,7 +134,25 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
             )
         )
 
-    findings += _impersonates_recipient_org(email, domain)
+    org = _impersonates_recipient_org(email, domain)
+    findings += org
+    if org:
+        ctx.facts["impersonates_recipient_org"] = True
+
+    # An executive or finance title on a free webmail address: the classic opening of
+    # "CEO fraud" (gift cards, urgent transfers).
+    if is_free_mail(domain) and _EXEC_TITLE.search(sender.display_name):
+        ctx.facts["exec_from_webmail"] = True
+        findings.append(
+            Finding(
+                "sender.exec_from_webmail", CAT, Severity.MEDIUM,
+                "The sender uses a senior or finance job title from a free webmail address",
+                f"'{sender.display_name}' writes from '{sender.address}'. Executives and finance "
+                "teams use their organisation's email, so a request from this address claiming to "
+                "be one should be checked by phone or in person before acting on it.",
+                {"display_name": sender.display_name, "address": sender.address},
+            )
+        )
 
     history = ctx.options.sender_history
     if history == 0:
@@ -160,6 +183,8 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
         if not rt_domain or registrable_domain(rt_domain) == registrable_domain(domain):
             continue
         free_rt = is_free_mail(rt_domain)
+        if free_rt and not is_free_mail(domain):
+            ctx.facts["reply_to_webmail"] = True
         findings.append(
             Finding(
                 "sender.reply_to_mismatch", CAT, Severity.HIGH if free_rt and not is_free_mail(domain) else Severity.LOW,

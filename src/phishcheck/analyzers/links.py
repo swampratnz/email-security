@@ -23,6 +23,11 @@ from . import Context, found_urls
 
 CAT = "links"
 _DANGEROUS_SCHEMES = ("javascript", "data", "vbscript", "file")
+_SENSITIVE_ASK = re.compile(
+    r"\b(sign[- ]?in|log[- ]?in|verify|password|re-?validate|confirm\s+your|bank(?:ing)?\s+details|"
+    r"remittance|payment\s+details|update\s+your\s+(?:details|account|information))\b",
+    re.I,
+)
 _IGNORED_SCHEMES = ("mailto", "tel", "sms", "cid", "")
 # Free platforms that are also very commonly linked in ordinary mail: lower weight.
 _COMMON_CONTENT_HOSTS = ("blogspot.com", "github.io", "docs.google.com", "sites.google.com", "notion.site")
@@ -154,7 +159,7 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                 if not is_link_wrapper(prev) and registrable_domain(prev) != registrable_domain(host):
                     hit("links.redirect", Severity.LOW, via=prev, to=host)
 
-        if u.source == "html" and urls.looks_like_url_text(u.text):
+        if u.source in ("html", "attachment") and urls.looks_like_url_text(u.text):
             shown = urls.host_of(u.text if "//" in u.text else "http://" + u.text.lstrip("/"))
             outer = urls.host_of(u.url)
             # The browser goes to the outer host. Only a known wrapper or redirector passes
@@ -169,6 +174,14 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                     hit("links.text_mismatch", Severity.HIGH, shows=shown, goes_to=dest,
                         **({"impersonates": brand} if brand else {}))
 
+    # A free form or hosting service is ordinary for a club newsletter, not as the place to
+    # sign in or send payment details.
+    if "links.free_hosting" in severities and _SENSITIVE_ASK.search(f"{email.subject}\n{email.visible_text}"):
+        severities["links.free_hosting"] = Severity.HIGH
+        sensitive_hosting = True
+    else:
+        sensitive_hosting = False
+
     for form in email.html.forms:
         if form.has_password:
             hit("links.password_form", Severity.CRITICAL, action=form.action[:200])
@@ -180,6 +193,9 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
     findings = []
     for fid, examples in hits.items():
         title, detail = _TEXT[fid]
+        if fid == "links.free_hosting" and sensitive_hosting:
+            detail += (" Here the email asks you to sign in or deal with payment details there, "
+                       "which genuine organisations do on their own websites.")
         unique = [dict(t) for t in {tuple(sorted(e.items())) for e in examples}]
         unique.sort(key=lambda e: str(e))
         findings.append(

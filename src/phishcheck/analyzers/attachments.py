@@ -12,6 +12,7 @@ import zipfile
 
 from ..models import Finding, Severity
 from ..parse import Attachment, ParsedEmail
+from ..attachment_content import attachment_links
 from . import Context
 
 CAT = "attachments"
@@ -150,47 +151,118 @@ def _check(att: Attachment) -> list[tuple[str, Severity, str, str]]:
     # Archive tools find a zip's directory at the end of the file, so junk bytes in front
     # of it don't stop it opening: check the structure, not just the first bytes.
     looks_zip = magic == "zip" or (
-        (ext in ARCHIVE or not magic) and zipfile.is_zipfile(io.BytesIO(att.payload))
+        (ext in ARCHIVE or ext in OOXML or not magic) and zipfile.is_zipfile(io.BytesIO(att.payload))
     )
-    if looks_zip and ext not in ("docx", "xlsx", "pptx", "odt", "ods", "odp", "jar", "apk", "epub"):
-        out += _check_archive(att, name)
+    # A real Office or OpenDocument file is a zip with a fixed structure. Anything else
+    # wearing that name is an archive in disguise, so inspect it as one.
+    if looks_zip and not _is_office_container(att.payload, ext):
+        out += _check_archive(att.payload, name)
     elif ext in ARCHIVE and not looks_zip and not att.placeholder:
         out.append((
-            "attachments.archive", Severity.LOW,
-            "An attachment is a compressed archive",
-            f"'{name}' is an archive whose contents could not be inspected offline.",
+            "attachments.archive", Severity.MEDIUM,
+            "An attachment is an archive that couldn't be checked",
+            f"'{name}' is a compressed archive in a format the analyzer can't open, so what's "
+            "inside wasn't checked. Treat it with caution, especially if you weren't expecting it.",
         ))
     return out
 
 
-def _check_archive(att: Attachment, name: str) -> list[tuple[str, Severity, str, str]]:
+OOXML = frozenset("docx docm xlsx xlsm pptx pptm".split())
+OPENDOC = frozenset("odt ods odp".split())
+_OTHER_ZIP_FORMATS = frozenset("jar apk epub".split())
+NESTABLE = frozenset({"zip"}) | OOXML  # inner files worth opening
+_MAX_ARCHIVE_DEPTH = 3
+_MAX_ARCHIVE_ENTRIES = 1000
+_MAX_INNER_BYTES = 20 * 1024 * 1024
+
+
+def _is_office_container(data: bytes, ext: str) -> bool:
+    """True only when a zip really has the structure its Office/OpenDocument name claims."""
+    if ext in _OTHER_ZIP_FORMATS:
+        return True
+    if ext not in OOXML | OPENDOC:
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            names = set(z.namelist())
+    except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
+        return False
+    return "[Content_Types].xml" in names if ext in OOXML else "mimetype" in names
+
+
+def _archive_members(data: bytes, depth: int = 0, budget: list[int] | None = None):
+    """Yield (path, ZipInfo) for every entry, looking inside nested zips (bounded)."""
+    budget = budget if budget is not None else [_MAX_ARCHIVE_ENTRIES]
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            if budget[0] <= 0:
+                return
+            budget[0] -= 1
+            yield info.filename, info
+            if (depth + 1 < _MAX_ARCHIVE_DEPTH and _ext(info.filename) in NESTABLE
+                    and not info.flag_bits & 0x1 and info.file_size <= _MAX_INNER_BYTES):
+                try:
+                    inner = z.read(info)
+                    if zipfile.is_zipfile(io.BytesIO(inner)) and not _is_office_container(inner, _ext(info.filename)):
+                        for path, inner_info in _archive_members(inner, depth + 1, budget):
+                            yield f"{info.filename}/{path}", inner_info
+                except (zipfile.BadZipFile, OSError, ValueError, RuntimeError, NotImplementedError):
+                    continue
+
+
+def _check_archive(data: bytes, name: str) -> list[tuple[str, Severity, str, str]]:
     out = []
     try:
-        with zipfile.ZipFile(io.BytesIO(att.payload)) as z:
-            infos = z.infolist()
+        members = list(_archive_members(data))
     except (zipfile.BadZipFile, OSError, ValueError, RuntimeError):
         return [(
-            "attachments.archive", Severity.LOW,
-            "An attachment is a compressed archive that could not be read",
-            f"'{name}' looks like a zip file but could not be opened for inspection.",
+            "attachments.archive", Severity.MEDIUM,
+            "An attachment is an archive that couldn't be checked",
+            f"'{name}' looks like a zip file but couldn't be opened, so what's inside wasn't checked.",
         )]
-    if any(i.flag_bits & 0x1 for i in infos):
+    if any(info.flag_bits & 0x1 for _, info in members):
         out.append((
             "attachments.encrypted_archive", Severity.HIGH,
             "An attachment is a password-protected archive",
             f"'{name}' is encrypted, which stops security scanners from checking it. The "
             "password is usually in the email: a classic malware delivery trick.",
         ))
-    risky = [i.filename for i in infos if _ext(i.filename) in EXECUTABLE | DISK_IMAGE | WEB_PAGE | MACRO_OFFICE]
-    disguised = [n for n in risky if len(n.lower().split(".")) >= 3 and n.lower().split(".")[-2] in DOCUMENT]
+    risky = [p for p, _ in members if _ext(p) in EXECUTABLE | DISK_IMAGE | WEB_PAGE | MACRO_OFFICE]
+    disguised = [p for p in risky if len(p.lower().rsplit("/", 1)[-1].split(".")) >= 3
+                 and p.lower().rsplit("/", 1)[-1].split(".")[-2] in DOCUMENT]
+    nested = any("/" in p and _ext(p.split("/", 1)[0]) in NESTABLE for p in risky)
     if risky:
         out.append((
-            "attachments.archive_contains_risky", Severity.CRITICAL if disguised else Severity.HIGH,
+            "attachments.archive_contains_risky", Severity.CRITICAL if disguised or nested else Severity.HIGH,
             "An archive contains programs, scripts or web pages",
             f"'{name}' contains: {', '.join(risky[:5])}."
-            + (" A program named to look like a document is a classic malware trick." if disguised else ""),
+            + (" A program named to look like a document is a classic malware trick." if disguised else "")
+            + (" It's hidden inside another archive, a way to slip past scanners." if nested else ""),
         ))
     return out
+
+
+def _content_findings(email: ParsedEmail) -> list[Finding]:
+    """What's inside HTML attachments: login forms and script redirects."""
+    findings = []
+    for item in attachment_links(email):
+        att = item.attachment
+        ev = {"filename": att.filename, "sha256": att.sha256}
+        if item.view and any(f.has_password for f in item.view.forms):
+            findings.append(Finding(
+                "attachments.login_form", CAT, Severity.CRITICAL,
+                "An attachment is a fake sign-in page",
+                f"'{att.filename}' opens in your browser as a page asking for a password. Real "
+                "organisations never send sign-in pages as attachments; whatever you type goes "
+                "to the attacker.", ev))
+        if item.script_redirects:
+            findings.append(Finding(
+                "attachments.script_redirect", CAT, Severity.HIGH,
+                "An attachment redirects your browser to a website",
+                f"'{att.filename}' contains code that sends your browser to another site as soon "
+                "as it opens, a common way to deliver a fake sign-in page.",
+                {**ev, "targets": item.script_redirects[:5]}))
+    return findings
 
 
 def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
@@ -208,4 +280,4 @@ def analyze(email: ParsedEmail, ctx: Context) -> list[Finding]:
                         {"filename": att.filename, "content_type": att.content_type,
                          "sha256": None if att.placeholder else att.sha256, "size": None if att.placeholder else att.size})
             )
-    return findings
+    return findings + _content_findings(email)

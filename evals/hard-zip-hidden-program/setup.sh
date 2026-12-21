@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-# Copy this case's sample email into the agent's working directory.
+# Generate this case's sample email in the agent's working directory.
 set -eu
-for f in "$(dirname "$0")"/sample.*; do cp "$f" .; done
+python3 "$(dirname "$0")/../build_cases.py" --sample hard-zip-hidden-program --out "$PWD"
