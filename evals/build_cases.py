@@ -148,6 +148,11 @@ def _message(headers: list[tuple[str, str]], html: str | None = None, text: str 
     for filename, data, ctype in attachments:
         maintype, subtype = ctype.split("/")
         msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=filename)
+    if msg.is_multipart():
+        msg.set_boundary("==phishcheck-eval-boundary==")  # deterministic output
+        for part in msg.iter_parts():
+            if part.is_multipart():
+                part.set_boundary("==phishcheck-eval-inner==")
     return msg.as_bytes()
 
 
@@ -217,7 +222,9 @@ def zip_hidden_program() -> bytes:
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("Invoice_December.pdf.exe", b"MZ\x90\x00" + b"\x00" * 200)
+        # A fixed timestamp keeps the generated case identical on every build.
+        z.writestr(zipfile.ZipInfo("Invoice_December.pdf.exe", date_time=(2026, 12, 17, 9, 0, 0)),
+                   b"MZ\x90\x00" + b"\x00" * 200)
     raw = _message([("From", "Kim from Harbour Supplies <accounts@harboursupplies.example>"),
                     ("To", "you@example.org"), ("Subject", "December invoice"),
                     ("Date", "Thu, 17 Dec 2026 15:00:00 +0000")],
