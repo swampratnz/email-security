@@ -11,3 +11,4 @@ corpus/
 
 # Plugin eval output
 evals/results/
+plugin/evals

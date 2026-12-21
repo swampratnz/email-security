@@ -18,7 +18,7 @@
     "outlook",
     "microsoft-365"
   ],
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://github.com/swampratnz/email-security#readme",
   "supportUrl": "https://github.com/swampratnz/email-security/issues",
   "privacyPolicyUrl": "https://github.com/swampratnz/email-security/blob/HEAD/PRIVACY.md",

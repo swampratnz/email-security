@@ -1,11 +1,13 @@
 {
   "name": "email-security",
   "description": "Email security plugins for Claude.",
-  "owner": { "name": "swampratnz" },
+  "owner": {
+    "name": "swampratnz"
+  },
   "plugins": [
     {
       "name": "phishcheck",
-      "source": "./",
+      "source": "./plugin",
       "description": "Check whether an email is phishing, with evidence. Works with Gmail and Outlook."
     }
   ]
