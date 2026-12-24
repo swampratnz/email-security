@@ -1,0 +1,19 @@
+{
+  "name": "christmas-video",
+  "private": true,
+  "scripts": {
+    "audio": "node scripts/audio.mjs",
+    "render": "node scripts/audio.mjs && remotion render src/index.ts Christmas out/christmas.mp4"
+  },
+  "dependencies": {
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/great-vibes": "^5.3.1",
+    "@remotion/cli": "^4.0.551",
+    "@remotion/fonts": "^4.0.551",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.551",
+    "typescript": "^7.1.2"
+  }
+}
